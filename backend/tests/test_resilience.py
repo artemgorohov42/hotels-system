@@ -27,7 +27,7 @@ from hotels.infrastructure.errors import DependencyUnavailable
 from hotels.presentation.common import problems
 from hotels.presentation.dpc import compute, dependencies
 from hotels.presentation.gateway import hub as gateway
-from hotels.processes import worker
+from hotels.processes import dpc_api, worker
 
 type Answer = Callable[[httpx.Request], httpx.Response]
 
@@ -256,6 +256,32 @@ def test_extra_computations_are_refused_at_once(monkeypatch: pytest.MonkeyPatch)
         return [reply.status_code for reply in refused + accepted]
 
     assert asyncio.run(scenario()) == [429] * 6 + [200] * 4  # one computes, three wait
+
+
+@pytest.mark.parametrize("chunked", [False, True])
+@pytest.mark.parametrize(("extra", "status"), [(0, 422), (1, 413)])
+def test_body_of_the_dpc_api_is_limited(chunked: bool, extra: int, status: int) -> None:
+    empty = b'{"a": ""}'
+    body = empty.replace(b'""', b'"%b"' % (b"x" * (dpc_api.MAX_BODY_BYTES - len(empty) + extra)))
+
+    async def chunks() -> AsyncIterator[bytes]:  # the length is not declared in advance
+        for start in range(0, len(body), 10_000):
+            yield body[start : start + 10_000]
+
+    async def scenario() -> httpx.Response:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(dpc_api.app),
+            base_url="http://api",
+            headers={"Authorization": f"Bearer {settings.api_token}", "Content-Type": "application/json"},
+        ) as client:
+            return await client.post("/v1/compute", content=chunks() if chunked else body)
+
+    reply = asyncio.run(scenario())
+    assert reply.status_code == status
+    assert reply.headers["content-type"] == problems.MEDIA_TYPE
+    assert "x-request-id" in reply.headers
+    if status == 413:
+        assert reply.json()["type"].endswith("body-too-large")
 
 
 def test_channel_bookings_need_no_thread() -> None:

@@ -15,6 +15,9 @@ from ..presentation.common import http, metrics
 from ..presentation.common.lifecycle import serve
 from ..presentation.dpc import analytics, channel_bookings, compute, coordination
 
+# This API has no nginx in front; the site has the same limit in nginx.conf.
+MAX_BODY_BYTES = 64 * 1024
+
 
 def _create_executor() -> Executor:
     if settings.execution == "local":
@@ -45,9 +48,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(lifespan=lifespan, openapi_url=None)
+http.limit_declared_body(app, MAX_BODY_BYTES)
 http.install(app)
 for module in (channel_bookings, compute, analytics, coordination):
-    app.include_router(module.router)
+    app.include_router(module.router, max_body_size=MAX_BODY_BYTES)
 
 
 @app.get("/metrics")

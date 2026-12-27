@@ -108,6 +108,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
         "422": { $ref: "#/components/responses/Unprocessable" }
         "429":
           description: Черга заповнена, нічого не збережено
@@ -217,6 +218,7 @@ paths:
                       wall_s: { type: number, description: "Запуск процесів, обчислення й об'єднання" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "413": { $ref: "#/components/responses/TooLarge" }
         "422": { $ref: "#/components/responses/Unprocessable" }
         "429":
           description: Одне обчислення виконується й три чекають, повторіть після паузи
@@ -246,6 +248,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
         "422": { $ref: "#/components/responses/Unprocessable" }
         "503": { $ref: "#/components/responses/Unavailable" }
   /v1/reports/main:
@@ -402,6 +405,7 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
         "422": { $ref: "#/components/responses/Unprocessable" }
   /v1/room-allocation/assignments:
     post:
@@ -427,6 +431,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
         "422": { $ref: "#/components/responses/Unprocessable" }
   /v1/history:
     get:
@@ -585,5 +590,6 @@ components:
     Unauthorized: { description: Потрібен токен, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
     NotFound: { description: Не знайдено, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
     Conflict: { description: Поточний стан не дозволяє дію, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    TooLarge: { description: Тіло запиту більше за 64 КіБ, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
     Unprocessable: { description: Недопустимі дані, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
     Unavailable: { description: Тимчасово недоступно, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }

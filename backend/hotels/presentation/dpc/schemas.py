@@ -4,18 +4,16 @@ from datetime import date, datetime
 from typing import Any, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, Field, model_validator
 
-
-class RequestBody(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+from ..common.schemas import Nights, RequestBody
 
 
 class ChannelBookingCreate(RequestBody):
     request_id: str = Field(pattern=r"^[A-Za-z0-9._:-]{1,100}$")
     room_type_id: str = Field(max_length=100)
     check_in: date
-    nights: int = Field(ge=1, le=30, strict=True)
+    nights: Nights
 
 
 class TimingOut(BaseModel):

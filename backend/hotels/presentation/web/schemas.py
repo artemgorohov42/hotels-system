@@ -4,15 +4,11 @@ from datetime import date, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, computed_field
+from pydantic import BaseModel, Field, StringConstraints, computed_field
+
+from ..common.schemas import Nights, RequestBody
 
 GuestName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
-
-
-class RequestBody(BaseModel):
-    """Unknown fields are refused: a client must not think that `status` or `user_id` was applied."""
-
-    model_config = ConfigDict(extra="forbid")
 
 
 class LoginIn(RequestBody):
@@ -86,7 +82,7 @@ class CloseOut(BaseModel):
 class BookingCreate(RequestBody):
     room_type_id: str = Field(max_length=100)
     check_in: date
-    nights: int = Field(ge=1, le=30, strict=True)
+    nights: Nights
     guest_name: GuestName | None = None
     packages: list[str] = Field(default=[], max_length=10)
 

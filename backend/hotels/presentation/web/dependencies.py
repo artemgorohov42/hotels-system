@@ -7,13 +7,13 @@ from ...application.web import auth
 from ...application.web.auth import CurrentUser
 from ...domain.errors import NotFound
 from ..common.problems import Problem
+from ..common.security import BearerTokenDep, unauthorized
 
 
-async def get_current_user(authorization: Annotated[str | None, Header()] = None) -> CurrentUser:
-    scheme, _, token = (authorization or "").partition(" ")
-    user = await auth.authenticate(token) if scheme.lower() == "bearer" and token else None
+async def get_current_user(token: BearerTokenDep) -> CurrentUser:
+    user = await auth.authenticate(token) if token else None
     if user is None:
-        raise Problem(401, "unauthorized", "Login required", headers={"WWW-Authenticate": "Bearer"})
+        raise unauthorized("Login required")
     return user
 
 

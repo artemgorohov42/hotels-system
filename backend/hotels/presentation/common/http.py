@@ -62,6 +62,21 @@ async def _observe(request: Request, call_next: RequestResponseEndpoint) -> Resp
     return response
 
 
+def limit_declared_body(app: FastAPI, max_bytes: int) -> None:
+    """Call it before `install`, so that the refusal is logged and gets the request id.
+
+    `max_body_size` of the routes counts the bytes of a body without Content-Length. With the header
+    FastAPI would answer in plain text, so that case is refused here as Problem Details.
+    """
+
+    @app.middleware("http")
+    async def limit(request: Request, call_next: RequestResponseEndpoint) -> Response:
+        declared = request.headers.get("content-length", "")
+        if declared.isdecimal() and int(declared) > max_bytes:
+            return problems.Problem(413, "body-too-large", "Content Too Large").response(request)
+        return await call_next(request)
+
+
 def install(app: FastAPI) -> None:
     app.middleware("http")(_observe)
     problems.install(app)

@@ -65,7 +65,8 @@ def install(app: FastAPI) -> None:
 
     @app.exception_handler(HTTPException)
     async def on_http(request: Request, exc: HTTPException) -> JSONResponse:
-        code = {404: "not-found", 405: "method-not-allowed"}.get(exc.status_code, "http-error")
+        codes = {404: "not-found", 405: "method-not-allowed", 413: "body-too-large"}
+        code = codes.get(exc.status_code, "http-error")
         return Problem(exc.status_code, code, str(exc.detail), headers=exc.headers).response(request)
 
     @app.exception_handler(RequestValidationError)
