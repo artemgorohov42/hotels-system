@@ -243,6 +243,18 @@ python experiments/run.py
 
 `--list` показує перелік, а назва запускає окремий дослід: `python experiments/run.py web2-race`.
 
+**Швидкі перевірки** без запущеної системи. Ті самі команди виконує [GitHub Actions](.github/workflows/checks.yml) для кожного pull request і push у `main`:
+
+```powershell
+docker compose run --rm --build tests
+```
+
+```powershell
+docker compose run --rm contracts
+```
+
+Перша запускає ruff і pytest. Блокування, обмеження та ідемпотентність [test_database.py](backend/tests/test_database.py) перевіряє на справжній PostgreSQL: окремий контейнер `test-db` тримає дані лише в пам'яті, і кожен тест отримує свою копію бази.
+
 ## 6. Лабораторні роботи
 
 Шляхи нижче – від `backend/hotels`, якщо не вказано інше. Назва в останньому стовпці – дослід із [розділу 7](#7-досліди).

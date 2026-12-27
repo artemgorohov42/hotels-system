@@ -1,0 +1,56 @@
+# Checks that need no started system:
+#   docker compose run --rm --build tests
+#   docker compose run --rm contracts
+services:
+  tests:
+    build: { context: ./backend, target: test }
+    image: hotels-test:dev
+    profiles: [tests]
+    networks: [tests]
+    environment:
+      TEST_DATABASE_URL: postgresql://app:app@test-db:5432/app
+    volumes:
+      - ./contracts:/contracts:ro
+      - ./experiments:/srv/experiments:ro
+      - ./analytics/jobs:/srv/jobs:ro
+    depends_on:
+      test-migrate: { condition: service_completed_successfully }
+
+  # Apart from the working database and only in memory. Every test gets its own copy of `app`.
+  test-db:
+    image: postgres:17.11
+    profiles: [tests]
+    networks: [tests]
+    command: ["postgres", "-c", "fsync=off", "-c", "full_page_writes=off"]
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: app
+    tmpfs: ["/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -h localhost"]
+      interval: 1s
+      retries: 60
+
+  test-migrate:
+    image: postgres:17.11
+    profiles: [tests]
+    networks: [tests]
+    command: ["sh", "/migrate/migrate.sh", "--to", "${MIGRATE_TO:-010}"]
+    environment:
+      DATABASE_URL: postgresql://app:app@test-db:5432/app
+    volumes:
+      - ./deploy/migrate:/migrate:ro
+      - ./migrations:/migrations:ro
+    depends_on:
+      test-db: { condition: service_healthy }
+
+  contracts:
+    image: redocly/cli:2.99.0
+    profiles: [tests]
+    command: lint --config redocly.yaml web.openapi.yaml dpc.openapi.yaml
+    volumes: ["./contracts:/spec:ro"]
+
+# `test-db` keeps running after the tests; in the default network it would not let `down` finish.
+networks:
+  tests:

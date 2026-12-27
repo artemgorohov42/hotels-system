@@ -23,11 +23,8 @@ from lab import REGISTRY, ROOT, ClaimFailed, Experiment
 RESULTS = ROOT / "experiments" / "results"
 STATIC_CHECKS = {
     "тести, ruff": ["docker", "compose", "run", "--rm", "--build", "tests"],
-    "контракти": [
-        "docker", "run", "--rm", "-v", f"{ROOT / 'contracts'}:/spec", "redocly/cli",
-        "lint", "--config", "redocly.yaml", "web.openapi.yaml", "dpc.openapi.yaml",
-    ],
-}  # fmt: skip
+    "контракти": ["docker", "compose", "run", "--rm", "contracts"],
+}
 
 
 def run_static(name: str, command: list[str]) -> bool:

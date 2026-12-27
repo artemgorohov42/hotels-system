@@ -119,16 +119,6 @@ services:
     <<: *coordinator
     environment: { <<: *env, INSTANCE: coordinator-b }
 
-  # docker compose run --rm --build tests
-  tests:
-    build: { context: ./backend, target: test }
-    image: hotels-test:dev
-    profiles: [tests]
-    volumes:
-      - ./contracts:/contracts:ro
-      - ./experiments:/srv/experiments:ro
-      - ./analytics/jobs:/srv/jobs:ro
-
   spark-history:
     <<: *spark
     profiles: [history]

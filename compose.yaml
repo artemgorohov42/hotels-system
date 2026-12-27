@@ -10,3 +10,5 @@ include:
     project_directory: .
   - path: deploy/compose/dpc.yaml
     project_directory: .
+  - path: deploy/compose/tests.yaml
+    project_directory: .
