@@ -1,0 +1,5 @@
+extends: [recommended]
+rules:
+  operation-4xx-response: off # /health and /metrics have no client errors
+  no-server-example.com: off
+  tag-description: error

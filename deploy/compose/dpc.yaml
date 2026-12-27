@@ -1,0 +1,139 @@
+# Course "Розподілені та паралельні обчислення".
+x-dpc: &dpc
+  build: { context: ./backend, target: dpc }
+  image: hotels-dpc:${DPC_TAG:-dev}
+  environment: &env
+    DATABASE_URL: postgresql://app:app@postgres:5432/app
+    KAFKA_BOOTSTRAP: kafka:9092
+    ETCD_URL: http://etcd:2379
+    API_TOKEN: ${API_TOKEN:-dev-token}
+    RAY_ADDRESS: ray://ray-head:10001
+    RAY_ENABLE_UV_RUN_RUNTIME_ENV: "0"
+    RECEIVER_URL: http://api:8000
+    SPARK_RUNNER_URL: http://spark-runner:8000
+    QUEUE_CAPACITY: ${QUEUE_CAPACITY:-50}
+    WORKERS: ${WORKERS:-4}
+    EXECUTION: ${EXECUTION:-ray}
+    IN_FLIGHT_LIMIT: ${IN_FLIGHT_LIMIT:-8}
+    RESOURCE_PROTECTION: ${RESOURCE_PROTECTION:-on}
+    FENCING: ${FENCING:-on}
+    WATERMARK_MINUTES: ${WATERMARK_MINUTES:-20}
+    LEASE_TTL_S: ${LEASE_TTL_S:-5}
+    ALLOCATION_PAUSE_MS: ${ALLOCATION_PAUSE_MS:-100}
+    FAULTS: "on"
+  volumes: ["data:/data", "faults:/faults"]
+  stop_grace_period: 30s
+  restart: unless-stopped
+
+x-spark: &spark
+  build: ./analytics
+  image: hotels-spark:dev
+  environment: &spark-env
+    SPARK_CONF_DIR: /opt/spark-conf
+    SPARK_DAEMON_MEMORY: 256m
+    SPARK_SUBMIT_CONF: spark.ui.port=4040,spark.driver.memory=512m,spark.executor.memory=768m
+    DATABASE_URL: postgresql://app:app@postgres:5432/app
+    KAFKA_BOOTSTRAP: kafka:9092
+  volumes:
+    - data:/data
+    - ./analytics/jobs:/jobs:ro
+    - ./deploy/spark:/opt/spark-conf:ro
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *dpc
+    command: ["python", "-m", "hotels", "dpc_api"]
+    environment: { <<: *env, INSTANCE: api }
+    ports: ["8000:8000"]
+    volumes: ["data:/data", "faults:/faults", "./tools/generator:/generator:ro"]
+    cap_add: [SYS_PTRACE] # py-spy, lab 2
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8000/ready')"]
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
+
+  ray-head:
+    <<: *dpc
+    command: >-
+      ray start --head --port=6379 --ray-client-server-port=10001 --dashboard-host=0.0.0.0
+      --num-cpus=0 --object-store-memory=100000000 --block
+    environment: { <<: *env, INSTANCE: ray-head }
+    ports: ["8265:8265"]
+    shm_size: 256m
+
+  ray-worker:
+    <<: *dpc
+    command: ray start --address=ray-head:6379 --num-cpus=2 --object-store-memory=100000000 --block
+    environment: { <<: *env, INSTANCE: ray-worker }
+    shm_size: 256m
+    depends_on: [ray-head]
+
+  spark-master:
+    <<: *spark
+    command: spark-class org.apache.spark.deploy.master.Master --host spark-master
+    ports: ["8280:8080"]
+
+  spark-worker-1: &spark-worker
+    <<: *spark
+    command: >-
+      spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077 --cores 2 --memory 1g
+    depends_on: [spark-master]
+
+  spark-worker-2: *spark-worker
+
+  spark-runner:
+    <<: *spark
+    command: ["python", "/runner/runner.py"]
+    ports: ["4040:4040"]
+    depends_on: [spark-master]
+
+  # The stream has its own small driver: a long query must not hold the cores of the reports.
+  stream:
+    <<: *spark
+    command: >-
+      spark-submit --master local[2] --driver-memory 512m --conf spark.ui.port=4041 /jobs/stream.py
+    environment:
+      <<: *spark-env
+      EVENTS_TOPIC: stay-events
+      PANEL: main
+      CHECKPOINT: /data/checkpoints/main
+      WATERMARK_MINUTES: ${WATERMARK_MINUTES:-20}
+    ports: ["4041:4041"]
+    depends_on:
+      kafka-init: { condition: service_completed_successfully }
+      migrate: { condition: service_completed_successfully }
+
+  coordinator-a: &coordinator
+    <<: *dpc
+    build: { context: ./backend, target: web }
+    image: hotels-web:${APP_TAG:-dev}
+    command: ["python", "-m", "hotels", "coordinator"]
+    environment: { <<: *env, INSTANCE: coordinator-a }
+    depends_on: [etcd, api]
+
+  coordinator-b:
+    <<: *coordinator
+    environment: { <<: *env, INSTANCE: coordinator-b }
+
+  # docker compose run --rm --build tests
+  tests:
+    build: { context: ./backend, target: test }
+    image: hotels-test:dev
+    profiles: [tests]
+    volumes:
+      - ./contracts:/contracts:ro
+      - ./analytics/jobs:/srv/jobs:ro
+
+  spark-history:
+    <<: *spark
+    profiles: [history]
+    command: spark-class org.apache.spark.deploy.history.HistoryServer
+    ports: ["18080:18080"]
+
+volumes:
+  data:
+  faults:

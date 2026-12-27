@@ -1,0 +1,10 @@
+# All services of both courses:  docker compose up -d --build --wait
+name: hotels
+
+include:
+  - path: deploy/compose/infra.yaml
+    project_directory: .
+  - path: deploy/compose/web.yaml
+    project_directory: .
+  - path: deploy/compose/dpc.yaml
+    project_directory: .

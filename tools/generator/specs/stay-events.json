@@ -1,0 +1,57 @@
+{
+  "seed": 11,
+  "start": "2026-06-01T00:00:00+00:00",
+  "minutes": 1440,
+  "window_minutes": 60,
+  "rate_per_minute": 20,
+  "fields": {
+    "hotel_id": {
+      "kind": "choice",
+      "values": [
+        "kyiv",
+        "lviv",
+        "bukovel",
+        "warsaw"
+      ],
+      "weights": [
+        5,
+        2,
+        2,
+        1
+      ]
+    },
+    "kind": {
+      "kind": "choice",
+      "values": [
+        "check_in",
+        "check_out"
+      ]
+    }
+  },
+  "tick": {
+    "after_minutes": 120,
+    "fields": {
+      "hotel_id": "kyiv",
+      "kind": "tick"
+    }
+  },
+  "scenarios": {
+    "clean": {},
+    "normal": {
+      "boundary": true,
+      "late_share": 0.1,
+      "late_minutes": [
+        1,
+        15
+      ],
+      "duplicate_share": 0.05
+    },
+    "very-late": {
+      "late_share": 0.1,
+      "late_minutes": [
+        1,
+        45
+      ]
+    }
+  }
+}

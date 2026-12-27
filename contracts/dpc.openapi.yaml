@@ -1,0 +1,582 @@
+openapi: 3.1.0
+info:
+  title: Готелі – обчислювальна платформа
+  version: 1.0.0
+  description: |
+    Бронювання партнерських каналів, обчислення, аналітика й розподіл кімнат.
+    Маршрути `/v1` потребують `Authorization: Bearer <API_TOKEN>`, помилки – Problem Details (RFC 9457).
+  license: { name: MIT, identifier: MIT }
+servers:
+  - url: http://localhost:8000
+security:
+  - apiToken: []
+tags:
+  - { name: service, description: Стан процесу }
+  - { name: channel-bookings, description: "Приймання бронювань каналів (ЛР1, ЛР3)" }
+  - { name: compute, description: Чисельне інтегрування (ЛР2) }
+  - { name: analytics, description: "Пакетний звіт і потокова панель (ЛР4, ЛР5)" }
+  - { name: coordination, description: Роль розподілювача кімнат (ЛР6) }
+
+paths:
+  /health:
+    get:
+      tags: [service]
+      operationId: getHealth
+      summary: Процес живий, відповідає швидко й під навантаженням
+      security: []
+      responses:
+        "200": { description: Процес відповідає }
+  /ready:
+    get:
+      tags: [service]
+      operationId: getReady
+      summary: Готовність приймати запити
+      security: []
+      responses:
+        "200": { description: Готовий }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /metrics:
+    get:
+      tags: [service]
+      operationId: getMetrics
+      summary: Черга, запити в обробці, відмови, перцентилі
+      description: |
+        Перцентилі рахуються за останніми 1000 завершеними бронюваннями, `count` – розмір вибірки.
+      security: []
+      responses:
+        "200":
+          description: Метрики процесу
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [queue_length, queue_capacity, in_flight, workers, rejected, channel_booking_ms, http_latency_ms]
+                properties:
+                  uptime_s: { type: number }
+                  queue_length: { type: integer }
+                  queue_capacity: { type: integer }
+                  in_flight: { type: integer }
+                  workers: { type: integer }
+                  rejected: { type: integer, description: Відмови через заповнену чергу }
+                  http_latency_ms: { $ref: "#/components/schemas/Percentiles" }
+                  responses: { type: object, additionalProperties: { type: integer } }
+                  channel_booking_ms:
+                    type: object
+                    properties:
+                      queue_wait_ms: { $ref: "#/components/schemas/Percentiles" }
+                      processing_ms: { $ref: "#/components/schemas/Percentiles" }
+                      total_ms: { $ref: "#/components/schemas/Percentiles" }
+                      delivery_wait_ms: { $ref: "#/components/schemas/Percentiles" }
+  /metrics/prom:
+    get:
+      tags: [service]
+      operationId: getPrometheusMetrics
+      summary: Ті самі метрики у форматі Prometheus
+      security: []
+      responses:
+        "200":
+          description: Метрики процесу
+          content: { text/plain: { schema: { type: string } } }
+
+  /v1/channel-bookings:
+    post:
+      tags: [channel-bookings]
+      operationId: submitChannelBooking
+      summary: Прийняти бронювання каналу в обмежену чергу
+      x-course: receiver
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChannelBookingCreate" }
+            examples:
+              normal:
+                summary: Номерів багато
+                value: { request_id: "ch-{uuid}", room_type_id: kyiv-standard, check_in: "2028-03-10", nights: 2 }
+              close:
+                summary: Два заїзди на межі місяця, вільних номерів мало
+                value: { request_id: "ch-{uuid}", room_type_id: lviv-attic, check_in: "2028-02-29", nights: 2 }
+      responses:
+        "202":
+          description: Прийнято, стан – за адресою з `Location`
+          headers:
+            Location: { description: Адреса стану, schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChannelBooking" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429":
+          description: Черга заповнена, нічого не збережено
+          headers:
+            Retry-After: { description: Пауза в секундах, schema: { type: integer } }
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+  /v1/channel-bookings/{id}:
+    get:
+      tags: [channel-bookings]
+      operationId: getChannelBooking
+      summary: Стан прийнятого бронювання
+      x-course: request-state
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Поточний стан
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChannelBooking" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/channel-bookings/{id}/effect:
+    post:
+      tags: [channel-bookings]
+      operationId: acceptEffect
+      summary: Застосувати ефект рівно один раз, викликають задачі Ray
+      description: Ключ ефекту – `id`. Повторна доставка повертає збережене рішення й нічого не змінює.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Збережене рішення
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request_id, decision, reason, booking_id]
+                properties:
+                  request_id: { type: string }
+                  decision: { enum: [confirmed, rejected] }
+                  reason: { type: [string, "null"] }
+                  booking_id: { type: [string, "null"] }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/room-night/{id}:
+    get:
+      tags: [channel-bookings]
+      operationId: getRoomNight
+      summary: Стан спільного ресурсу – тип номера й ніч – з перевіркою інваріанта
+      x-course: resource-state
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: "`{тип номера}:{ніч}`"
+          schema: { type: string }
+          example: kyiv-standard:2028-03-10
+      responses:
+        "200":
+          description: Стан ресурсу
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, room_type_id, night, rooms, available, booked, closed, invariant_ok]
+                properties:
+                  id: { type: string }
+                  room_type_id: { type: string }
+                  night: { type: string, format: date }
+                  rooms: { type: integer }
+                  available: { type: integer }
+                  booked: { type: integer }
+                  closed: { type: boolean }
+                  invariant_ok: { type: boolean, description: booked ≤ rooms і booked + available = rooms }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/compute:
+    post:
+      tags: [compute]
+      operationId: compute
+      summary: Номеро-ночі за період [a, b] днів – інтеграл моделі зайнятості
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ComputeTask" }
+            examples:
+              normal: { value: { a: 0, b: 100, n: 1000000, workers: 4, method: midpoint, order: forward } }
+      responses:
+        "200":
+          description: Значення, еталон, похибка й час
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ComputeTask"
+                  - type: object
+                    required: [value, reference, error, relative_error, error_bound, wall_s]
+                    properties:
+                      value: { type: number }
+                      reference: { type: number, description: За первісною }
+                      error: { type: number }
+                      relative_error: { type: number }
+                      error_bound: { type: number, description: Теоретична межа похибки методу }
+                      wall_s: { type: number, description: "Запуск процесів, обчислення й об'єднання" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+
+  /v1/reports/main/refresh:
+    post:
+      tags: [analytics]
+      operationId: refreshReport
+      summary: Запустити завдання Spark
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                dataset: { enum: [small, large], default: small }
+                broadcast: { type: boolean, default: true, description: false – sort-merge join }
+                skew_join: { type: boolean, default: true, description: AQE ділить перекошені розділи }
+      responses:
+        "202":
+          description: Завдання запущено
+          content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/reports/main:
+    get:
+      tags: [analytics]
+      operationId: getReport
+      summary: Стан завдання й останній опублікований звіт
+      responses:
+        "200":
+          description: Рядки звіту за готелем і місяцем
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [job, dataset, run, rows]
+                properties:
+                  job: { oneOf: [{ $ref: "#/components/schemas/Job" }, { type: "null" }] }
+                  dataset: { type: [string, "null"] }
+                  run: { type: [string, "null"] }
+                  rows: { type: array, items: { $ref: "#/components/schemas/ReportRow" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/reports/main/reference:
+    get:
+      tags: [analytics]
+      operationId: getReportReference
+      summary: Еталон того самого звіту без Spark
+      parameters:
+        - { name: dataset, in: query, schema: { enum: [small, large], default: small } }
+      responses:
+        "200":
+          description: Рядки еталона
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dataset, rows]
+                properties:
+                  dataset: { type: string }
+                  rows: { type: array, items: { $ref: "#/components/schemas/ReportRow" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /v1/panel:
+    get:
+      tags: [analytics]
+      operationId: getPanel
+      summary: Фіналізовані вікна потоку – заїзди за годину й готелем
+      parameters:
+        - { name: panel, in: query, schema: { type: string, default: main } }
+      responses:
+        "200":
+          description: Вікна, записані потоком
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [windows]
+                properties:
+                  windows:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/Window"
+                        - type: object
+                          required: [batch_id, written_at]
+                          properties:
+                            batch_id: { type: integer }
+                            written_at: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/panel/batch:
+    get:
+      tags: [analytics]
+      operationId: getBatchPanel
+      summary: Ті самі вікна, пораховані пакетно за всією темою Kafka
+      parameters:
+        - { name: topic, in: query, schema: { type: string, default: stay-events } }
+        - { name: watermark_minutes, in: query, schema: { type: integer, minimum: 0, maximum: 1440 } }
+      responses:
+        "200":
+          description: Вікна пакетного розрахунку
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [windows]
+                properties:
+                  windows: { type: array, items: { $ref: "#/components/schemas/Window" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+
+  /v1/coordinator:
+    get:
+      tags: [coordination]
+      operationId: getCoordinator
+      summary: Власник ролі за etcd, `generation` – create_revision ключа
+      responses:
+        "200":
+          description: Власник або null, якщо роль вільна
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [owner, generation]
+                properties:
+                  owner: { type: [string, "null"] }
+                  generation: { type: [integer, "null"] }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/room-allocation/waiting:
+    get:
+      tags: [coordination]
+      operationId: listWaitingBookings
+      summary: Підтверджені бронювання без кімнати та вільні кімнати для них
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 1 } }
+      responses:
+        "200":
+          description: Черга розподілу
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        booking_id: { type: string }
+                        room_type_id: { type: string }
+                        check_in: { type: string, format: date }
+                        nights: { type: integer }
+                        free_rooms: { type: array, items: { type: string } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /v1/room-allocation/generations:
+    post:
+      tags: [coordination]
+      operationId: registerGeneration
+      summary: Новий власник реєструє своє покоління до першого запису
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Generation" }
+      responses:
+        "204": { description: Старіші покоління відтепер відхиляються }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /v1/room-allocation/assignments:
+    post:
+      tags: [coordination]
+      operationId: assignRoom
+      summary: Призначити кімнату, лише чинне покоління
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              unevaluatedProperties: false
+              allOf:
+                - $ref: "#/components/schemas/Generation"
+                - type: object
+                  required: [booking_id, room_id]
+                  properties:
+                    booking_id: { type: string, format: uuid }
+                    room_id: { type: string }
+      responses:
+        "204": { description: Кімнату призначено }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /v1/history:
+    get:
+      tags: [coordination]
+      operationId: getHistory
+      summary: Спроби запису розподілювачів, від найновіших
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 100 } }
+      responses:
+        "200":
+          description: Прийняті й відхилені записи
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/HistoryRow" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /v1/history/check:
+    get:
+      tags: [coordination]
+      operationId: checkHistory
+      summary: Пошук подвійного заселення й прийнятих записів старих поколінь
+      responses:
+        "200":
+          description: "`ok` – порушень немає"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, double_occupancy, stale_writes]
+                properties:
+                  ok: { type: boolean }
+                  double_occupancy: { type: array, items: { type: object } }
+                  stale_writes: { type: array, items: { type: object } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+components:
+  securitySchemes:
+    apiToken: { type: http, scheme: bearer }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string } }
+
+  schemas:
+    Percentiles:
+      type: object
+      required: [count, p50, p95, p99]
+      properties:
+        count: { type: integer }
+        p50: { type: [number, "null"] }
+        p95: { type: [number, "null"] }
+        p99: { type: [number, "null"] }
+    ChannelBookingCreate:
+      type: object
+      additionalProperties: false
+      required: [request_id, room_type_id, check_in, nights]
+      properties:
+        request_id: { type: string, pattern: "^[A-Za-z0-9._:-]{1,100}$", description: Ключ ефекту }
+        room_type_id: { type: string, maxLength: 100 }
+        check_in: { type: string, format: date }
+        nights: { type: integer, minimum: 1, maximum: 30 }
+    ChannelBooking:
+      type: object
+      required: [id, state]
+      properties:
+        id: { type: string }
+        state: { enum: [queued, processing, done, rejected, failed] }
+        reason: { type: [string, "null"] }
+        booking_id: { type: [string, "null"] }
+        timing:
+          description: Проміжки за монотонним годинником процесу
+          oneOf:
+            - type: "null"
+            - type: object
+              properties:
+                queue_wait_ms: { type: [number, "null"] }
+                processing_ms: { type: [number, "null"] }
+                delivery_wait_ms: { type: [number, "null"] }
+    ComputeTask:
+      type: object
+      required: [a, b, n, workers]
+      properties:
+        a: { type: number, minimum: -1000000, maximum: 1000000 }
+        b: { type: number, minimum: -1000000, maximum: 1000000 }
+        n: { type: integer, minimum: 1, maximum: 100000000 }
+        workers: { type: integer, minimum: 1, maximum: 8 }
+        method: { enum: [midpoint, trapezoid, simpson], default: midpoint }
+        order: { enum: [forward, backward], default: forward }
+        mode:
+          enum: [local, lock, none]
+          default: local
+          description: "Об'єднання сум: локальні суми, спільна сума під замком, спільна сума без захисту"
+        start_method: { enum: [forkserver, spawn], default: forkserver }
+    Job:
+      type: object
+      required: [run, state, started]
+      properties:
+        run: { type: string }
+        state: { enum: [running, done, failed] }
+        started: { type: number }
+        seconds: { type: [number, "null"] }
+        exit_code: { type: [integer, "null"] }
+        log: { type: [array, "null"], items: { type: string } }
+    ReportRow:
+      type: object
+      required: [hotel_id, month, room_nights, revenue_minor, avg_price_minor, occupancy]
+      properties:
+        hotel_id: { type: string }
+        month: { type: string, examples: [2025-02] }
+        room_nights: { type: integer }
+        revenue_minor: { type: integer }
+        avg_price_minor: { type: number }
+        occupancy: { type: number }
+    Window:
+      type: object
+      required: [hotel_id, window_start, window_end, check_ins]
+      properties:
+        hotel_id: { type: string }
+        window_start: { type: string, format: date-time }
+        window_end: { type: string, format: date-time }
+        check_ins: { type: integer }
+    Generation:
+      type: object
+      required: [owner, generation]
+      properties:
+        owner: { type: string, maxLength: 100 }
+        generation: { type: integer, exclusiveMinimum: 0 }
+    HistoryRow:
+      type: object
+      required: [id, role, operation, owner, generation, booking_id, room_id, accepted, reason, at]
+      properties:
+        id: { type: integer }
+        role: { type: string }
+        operation: { enum: [register, assign] }
+        owner: { type: string }
+        generation: { type: integer }
+        booking_id: { type: [string, "null"] }
+        room_id: { type: [string, "null"] }
+        accepted: { type: boolean }
+        reason: { type: [string, "null"] }
+        at: { type: string, format: date-time }
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+
+  responses:
+    BadRequest: { description: Запит не розібрано, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    Unauthorized: { description: Потрібен токен, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    NotFound: { description: Не знайдено, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    Conflict: { description: Поточний стан не дозволяє дію, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    Unprocessable: { description: Недопустимі дані, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    Unavailable: { description: Тимчасово недоступно, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }

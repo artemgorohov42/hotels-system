@@ -1,0 +1,80 @@
+# Shared by both courses: the database, the broker, the storage of leases.
+services:
+  postgres:
+    image: postgres:17.11
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: app
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -h localhost"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+
+  migrate:
+    image: postgres:17.11
+    command: ["sh", "-c", "sh /migrate/migrate.sh $${MIGRATE_TO:+--to $$MIGRATE_TO}"]
+    environment:
+      DATABASE_URL: postgresql://app:app@postgres:5432/app
+      MIGRATE_TO: ${MIGRATE_TO:-}
+    volumes:
+      - ./deploy/migrate:/migrate:ro
+      - ./migrations:/migrations:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  kafka:
+    image: apache/kafka:4.3.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
+    ports: ["9094:9094"]
+    volumes: ["kafkadata:/var/lib/kafka/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 9092 || bash -c '</dev/tcp/localhost/9092'"]
+      interval: 3s
+      retries: 40
+    restart: unless-stopped
+
+  kafka-init:
+    image: apache/kafka:4.3.1
+    command: ["sh", "/scripts/topics.sh"]
+    environment:
+      BOOTSTRAP: kafka:9092
+      TOPICS: domain-events:3 notifications:3 stay-events:3
+    volumes: ["./deploy/kafka:/scripts:ro"]
+    depends_on:
+      kafka: { condition: service_healthy }
+
+  etcd:
+    image: quay.io/coreos/etcd:v3.7.2
+    command:
+      - etcd
+      - --name=etcd
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd:2379
+      - --data-dir=/etcd-data
+    ports: ["2379:2379"]
+    # Generations are etcd revisions: losing the data would start them from 1 again.
+    volumes: ["etcddata:/etcd-data"]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  kafkadata:
+  etcddata:

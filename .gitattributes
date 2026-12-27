@@ -1,0 +1,2 @@
+# Files run inside Linux containers: CRLF line endings break shell scripts ("\r: not found").
+* text=auto eol=lf

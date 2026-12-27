@@ -1,0 +1,38 @@
+[project]
+name = "hotels-backend"
+version = "1.0.0"
+description = "Hotel bookings: Web system and DPC platform on one domain core"
+requires-python = ">=3.14"
+dependencies = [
+    "aiokafka>=0.14.0",
+    "fastapi>=0.149.0",
+    "httpx>=0.28.1",
+    "psycopg[binary,pool]>=3.3.6",
+    "pydantic-settings>=2.7",
+    "tzdata>=2026.1",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[dependency-groups]
+# Only the DPC image needs these: Ray alone is larger than the whole Web image.
+dpc = [
+    "py-spy>=0.4.2",
+    "pyarrow>=26",
+    "ray[default]==2.59.0",
+]
+dev = ["pytest>=9", "pyyaml>=6", "ruff>=0.17.1"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 110
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "FAST", "ASYNC", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"] # Ukrainian text is not an ambiguous character
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

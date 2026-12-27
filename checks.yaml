@@ -1,0 +1,75 @@
+# Settings of the teacher's check for both courses.
+web:
+  openapi: contracts/web.openapi.yaml
+  base: http://localhost:8080
+  items: [О1.5, О1.6, О2.3, О2.4, О3.3, О3.4, О4.4, О4.5, О5.3, О5.4, О6.2, О6.4]
+  role_names: { user: user, staff: staff }
+  instances: { app-a: "http://localhost:8001", app-b: "http://localhost:8002" }
+  gateways: ["ws://localhost:8091", "ws://localhost:8092"]
+  services:
+    nginx: nginx
+    app-a: app-a
+    app-b: app-b
+    postgres: postgres
+    publisher: publisher
+    worker: worker
+    gateway-a: gateway-a
+    gateway-b: gateway-b
+  log_fields: { time: time, instance: instance, route: route, status: status, duration: duration_ms }
+  simulator_down: "/admin/unavailable?seconds={seconds}"
+
+dpc:
+  openapi: contracts/dpc.openapi.yaml
+  base: http://localhost:8000
+  items: [О1.5, О2.2, О3.2, О4.1, О4.4, О4.5, О5.1, О5.3, О6.3]
+  services:
+    api: api
+    spark-worker-1: spark-worker-1
+    stream: stream
+    coordinator-a: coordinator-a
+    coordinator-b: coordinator-b
+  load_s: 10
+  resource: { path: "/v1/room-night/kyiv-standard:2028-03-10", ok_field: invariant_ok }
+  metrics: [queue_length, in_flight, rejected]
+  compute:
+    tolerance: 1.0e-6
+    bench_n: 20000000
+    modes: { param: mode, values: [none, lock, local] }
+  reports: { wait_field: job.state, field: rows, keys: [hotel_id, month], tolerance: 1.0e-9 }
+  panel: { field: windows, keys: [hotel_id, window_start], ignore_fields: [batch_id, written_at] }
+  coordinators: { coordinator-a: coordinator-a, coordinator-b: coordinator-b }
+  lease_ttl_s: 5
+  history: { check: /v1/history/check, ok_field: ok }
+
+# One room and two channels: a booking of a partner is visible on the site, and the guest who
+# booked on the site gets the message that the allocator has assigned a room.
+scenario:
+  - name: site-booking
+    part: web
+    user: guest1
+    method: POST
+    path: /v1/bookings
+    body: { room_type_id: lviv-standard, check_in: "2028-05-10", nights: 2 }
+    idempotent: true
+    status: 201
+    save: booking
+  - name: channel-booking
+    part: dpc
+    method: POST
+    path: /v1/channel-bookings
+    body: { request_id: "scenario-{booking}", room_type_id: lviv-standard, check_in: "2028-05-10", nights: 2 }
+    status: 202
+    save: channel
+  - name: channel-result
+    part: dpc
+    method: GET
+    path: "/v1/channel-bookings/{channel}"
+    status: 200
+    expect: { state: done }
+    wait: 60
+  - name: shared-room-nights
+    part: dpc
+    method: GET
+    path: /v1/room-night/lviv-standard:2028-05-10
+    status: 200
+    expect: { invariant_ok: true }

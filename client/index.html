@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="uk">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Готелі</title>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="js/app.js"></script>
+</head>
+<body>
+    <header>
+        <h1>Готелі</h1>
+        <div id="account" hidden>
+            <span id="user"></span>
+            <button id="logout" class="quiet">Вийти</button>
+        </div>
+    </header>
+    <p id="message" role="status" hidden></p>
+
+    <form id="login" class="card narrow" hidden>
+        <h2>Вхід</h2>
+        <label>Логін <input name="login" required autocomplete="username" value="guest1"></label>
+        <label>Пароль <input name="password" type="password" required autocomplete="current-password"></label>
+        <button>Увійти</button>
+    </form>
+
+    <main id="app" hidden>
+        <section class="card">
+            <h2>Нове бронювання</h2>
+            <form id="booking" class="row">
+                <label class="wide">Номер <select name="room_type_id"></select></label>
+                <label>Заїзд <input name="check_in" type="date" required></label>
+                <label>Ночей <input name="nights" type="number" min="1" max="30" value="2" required></label>
+                <label>Гість <input name="guest_name" maxlength="100"></label>
+                <button>Забронювати</button>
+            </form>
+            <ol id="nights" class="nights"></ol>
+        </section>
+
+        <section class="card">
+            <h2>Мої бронювання</h2>
+            <ul id="bookings" class="list"></ul>
+            <button id="more" class="quiet" hidden>Показати ще</button>
+        </section>
+
+        <section class="card">
+            <h2>Сповіщення <small id="channel"></small></h2>
+            <ul id="notifications" class="list"></ul>
+        </section>
+
+        <section class="card">
+            <h2>Закрити продаж номера</h2>
+            <form id="closing" class="row">
+                <label class="wide">Номер <select name="id"></select></label>
+                <label>Від <input name="from" type="date" required></label>
+                <label>До <input name="to" type="date" required></label>
+                <label>Причина <input name="reason" value="Ремонт"></label>
+                <button>Закрити</button>
+            </form>
+            <p class="hint">Дія адміністратора: гість отримає відмову 403.</p>
+        </section>
+
+        <section class="card">
+            <h2>Бронювання за номером</h2>
+            <form id="lookup" class="row">
+                <label class="wide">Ідентифікатор <input name="id" required></label>
+                <button>Показати</button>
+            </form>
+            <p class="hint">Чуже бронювання виглядає як неіснуюче: 404.</p>
+            <pre id="found" hidden></pre>
+        </section>
+    </main>
+</body>
+</html>

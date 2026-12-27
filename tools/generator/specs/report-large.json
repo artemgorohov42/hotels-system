@@ -1,0 +1,47 @@
+{
+  "seed": 7,
+  "reference": {
+    "name": "hotels",
+    "key": "hotel_id",
+    "key_prefix": "h",
+    "key_width": 4,
+    "hot_key": "h-hot",
+    "rows": 200,
+    "columns": {
+      "rooms": {
+        "kind": "custom",
+        "function": "rooms_large"
+      }
+    }
+  },
+  "facts": {
+    "name": "bookings",
+    "rows": 1000000,
+    "columns": {
+      "booking_id": {
+        "kind": "seq",
+        "prefix": "b"
+      },
+      "hotel_id": {
+        "kind": "ref",
+        "table": "hotels",
+        "hot_share": 0.3
+      },
+      "check_in": {
+        "kind": "date",
+        "from": "2025-01-01",
+        "days": 730
+      },
+      "nights": {
+        "kind": "int",
+        "min": 1,
+        "max": 7
+      },
+      "price_minor": {
+        "kind": "int",
+        "min": 90000,
+        "max": 600000
+      }
+    }
+  }
+}

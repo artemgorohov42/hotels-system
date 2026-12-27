@@ -1,0 +1,13 @@
+from fastapi import APIRouter, Depends
+
+from ...application.integration import IntegrationTask, integrate
+from .dependencies import require_token
+from .schemas import ComputeIn, ComputeOut
+
+router = APIRouter(prefix="/v1", tags=["compute"], dependencies=[Depends(require_token)])
+
+
+@router.post("/compute", response_model=ComputeOut)
+def compute(body: ComputeIn) -> dict:
+    """A plain `def`: waiting for the processes takes a thread, not the event loop."""
+    return integrate(IntegrationTask(**body.model_dump()))

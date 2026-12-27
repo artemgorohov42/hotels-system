@@ -1,0 +1,583 @@
+openapi: 3.1.0
+info:
+  title: Готелі – сайт бронювання
+  version: 1.0.0
+  description: |
+    Помилки – Problem Details (RFC 9457, `application/problem+json`), вид помилки визначає `type`.
+    Ідентифікатори – рядки. Гроші – ціле число мінімальних одиниць валюти готелю. Час – RFC 3339
+    із зоною, ночі – дати за місцевим часом готелю.
+  license: { name: MIT, identifier: MIT }
+servers:
+  - url: http://localhost:8080
+security:
+  - bearerAuth: []
+tags:
+  - { name: service, description: Стан процесу }
+  - { name: auth, description: Вхід і сесія }
+  - { name: catalog, description: Готелі та вільні номери }
+  - { name: bookings, description: Бронювання й передоплата }
+  - { name: notifications, description: Стрічка сповіщень і WebSocket }
+
+paths:
+  /health:
+    get:
+      tags: [service]
+      operationId: getHealth
+      summary: Процес живий, без звернення до бази
+      security: []
+      responses:
+        "200":
+          description: Процес відповідає
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, instance]
+                properties:
+                  status: { type: string }
+                  instance: { type: string }
+  /ready:
+    get:
+      tags: [service]
+      operationId: getReady
+      summary: Готовність приймати запити
+      description: 503 – база недоступна або процес завершує роботу.
+      security: []
+      responses:
+        "200": { description: Готовий }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /metrics:
+    get:
+      tags: [service]
+      operationId: getMetrics
+      summary: Метрики у форматі Prometheus
+      security: []
+      responses:
+        "200":
+          description: Метрики екземпляра
+          content: { text/plain: { schema: { type: string } } }
+
+  /v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Вхід, повертає токен сесії
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [login, password]
+              properties:
+                login: { type: string, maxLength: 100 }
+                password: { type: string, format: password, maxLength: 200 }
+            examples:
+              guest: { value: { login: guest1, password: guest-pass } }
+              staff: { value: { login: admin, password: admin-pass } }
+      responses:
+        "200":
+          description: Вхід виконано
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_token, token_type, expires_at]
+                properties:
+                  access_token: { type: string }
+                  token_type: { const: Bearer }
+                  expires_at: { type: string, format: date-time }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Вихід, закриває сесію та її WebSocket-з'єднання
+      responses:
+        "204": { description: Сесію закрито }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Поточний користувач
+      responses:
+        "200":
+          description: Користувач сесії
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name, role]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+                  role: { enum: [user, staff] }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/hotels:
+    get:
+      tags: [catalog]
+      operationId: listHotels
+      summary: Готелі з типами номерів
+      responses:
+        "200":
+          description: Усі готелі мережі
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Hotel" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/room-types/{id}/availability:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [catalog]
+      operationId: getAvailability
+      summary: Залишок і ціна за ночами [from, to), до 62 ночей
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date }, example: "2028-02-27" }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, example: "2028-03-02" }
+      responses:
+        "200":
+          description: Ночі в продажу
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [room_type_id, currency, nights]
+                properties:
+                  room_type_id: { type: string }
+                  currency: { type: string }
+                  nights:
+                    type: array
+                    items:
+                      type: object
+                      required: [night, available, price_minor, closed]
+                      properties:
+                        night: { type: string, format: date }
+                        available: { type: integer, minimum: 0 }
+                        price_minor: { type: integer }
+                        closed: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /v1/room-types/{id}/close:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [catalog]
+      operationId: closeRoomType
+      summary: Закрити продаж ночей [from, to), лише для адміністратора
+      description: Чинні бронювання лишаються, їхні гості отримують сповіщення `room_type.closed`.
+      x-course: staff-action
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [from, to]
+              properties:
+                from: { type: string, format: date }
+                to: { type: string, format: date }
+                reason: { type: string, maxLength: 200, default: Ремонт }
+            examples:
+              normal: { value: { from: "2028-11-01", to: "2028-11-03", reason: Ремонт } }
+      responses:
+        "200":
+          description: Ночі закрито
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [room_type_id, closed_nights, notified_bookings]
+                properties:
+                  room_type_id: { type: string }
+                  closed_nights: { type: integer }
+                  notified_bookings: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+
+  /v1/bookings:
+    get:
+      tags: [bookings]
+      operationId: listBookings
+      summary: Мої бронювання, від найновіших
+      x-course: list
+      parameters:
+        - name: cursor
+          in: query
+          description: Непрозоре значення `next_cursor` попередньої сторінки
+          schema: { type: string }
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Сторінка списку
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Booking" } }
+                  next_cursor: { type: [string, "null"] }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+    post:
+      tags: [bookings]
+      operationId: createBooking
+      summary: Забронювати номер на кілька ночей
+      description: |
+        Займає по одному номеру типу на кожну ніч, усі ночі або жодної. Утримання чекає передоплату
+        15 хвилин. Відмови з кодами 404 і 409 не займають ключ: запит можна повторити з ним самим.
+      x-course: main
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BookingCreate" }
+            examples:
+              normal:
+                summary: Вільних номерів достатньо
+                value: { room_type_id: kyiv-standard, check_in: "2028-02-28", nights: 3, guest_name: Олена Коваль }
+              scarce:
+                summary: Єдиний номер типу – для гонки
+                value: { room_type_id: kyiv-suite, check_in: "2028-02-28", nights: 2 }
+                x-capacity: 1
+              missing:
+                summary: Такого типу номера немає
+                value: { room_type_id: no-such-type, check_in: "2028-02-28", nights: 1 }
+      responses:
+        "201":
+          description: Бронювання створено
+          headers:
+            Location: { $ref: "#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Booking" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/bookings/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [bookings]
+      operationId: getBooking
+      summary: Одне бронювання, чуже – 404
+      x-course: object
+      responses:
+        "200":
+          description: Бронювання
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Booking" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [bookings]
+      operationId: updateBooking
+      summary: Змінити ім'я гостя, інші поля – 422
+      x-course: update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [guest_name]
+              properties:
+                guest_name: { $ref: "#/components/schemas/GuestName" }
+            examples:
+              normal: { summary: Дозволена зміна, value: { guest_name: Марія Коваль } }
+              forbidden: { summary: Стан змінює лише сервер, value: { status: confirmed } }
+      responses:
+        "200":
+          description: Змінене бронювання
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Booking" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /v1/bookings/{id}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [bookings]
+      operationId: cancelBooking
+      summary: Скасувати бронювання, номери повертаються в продаж
+      x-course: cancel
+      responses:
+        "200":
+          description: Скасоване бронювання
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Booking" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/bookings/{id}/prepayments:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [bookings]
+      operationId: startPrepayment
+      summary: Почати передоплату першої ночі – довга операція
+      x-course: long-operation
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202":
+          description: Операцію прийнято, стан – за адресою з `Location`
+          headers:
+            Location: { $ref: "#/components/headers/Location" }
+            Retry-After: { $ref: "#/components/headers/RetryAfter" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Operation" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /v1/operations/{op}:
+    get:
+      tags: [bookings]
+      operationId: getOperation
+      summary: Стан довгої операції, чужа – 404
+      parameters:
+        - { name: op, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Поточний стан, для незавершеної – з `Retry-After`
+          headers:
+            Retry-After: { $ref: "#/components/headers/RetryAfter" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Operation" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/me/notifications:
+    get:
+      tags: [notifications]
+      operationId: listNotifications
+      summary: Сповіщення з позицією, більшою за `after`, за зростанням
+      parameters:
+        - { name: after, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Частина стрічки
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Notification" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /v1/me/notifications/head:
+    get:
+      tags: [notifications]
+      operationId: getNotificationsHead
+      summary: Позиція останнього сповіщення
+      responses:
+        "200":
+          description: Межа стрічки
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [position]
+                properties:
+                  position: { type: integer, minimum: 0 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/ws-tickets:
+    post:
+      tags: [notifications]
+      operationId: createWsTicket
+      summary: Одноразовий квиток для WebSocket на 30 секунд
+      responses:
+        "201":
+          description: Квиток для `/v1/ws?ticket=...`
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ticket, expires_at]
+                properties:
+                  ticket: { type: string }
+                  expires_at: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/ws:
+    get:
+      tags: [notifications]
+      operationId: openChannel
+      summary: WebSocket-канал сповіщень
+      description: |
+        Повідомлення сервера: `{"type": "hello", "gateway"}` після з'єднання та
+        `{"type": "notification", ...Notification}`. Коди закриття: 1008 – сесію закрито,
+        1012 – шлюз перезапускається, підключіться знову.
+      security: []
+      parameters:
+        - { name: ticket, in: query, required: true, schema: { type: string } }
+      responses:
+        "101": { description: З'єднання відкрито }
+        "403": { description: Чужий Origin або недійсний квиток }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string } }
+    Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Новий для кожної дії, той самий у повторах. Діє 24 години.
+      schema: { type: string, minLength: 8, maxLength: 128 }
+
+  headers:
+    Location: { description: Адреса створеного об'єкта, schema: { type: string } }
+    RetryAfter: { description: Пауза до наступного запиту в секундах, schema: { type: integer } }
+
+  schemas:
+    GuestName: { type: string, minLength: 1, maxLength: 100 }
+    Hotel:
+      type: object
+      required: [id, name, tz, currency, room_types]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        tz: { type: string, examples: [Europe/Kyiv] }
+        currency: { type: string, examples: [UAH] }
+        room_types:
+          type: array
+          items:
+            type: object
+            required: [id, name, rooms]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              rooms: { type: integer }
+    BookingCreate:
+      type: object
+      additionalProperties: false
+      required: [room_type_id, check_in, nights]
+      properties:
+        room_type_id: { type: string, maxLength: 100 }
+        check_in: { type: string, format: date }
+        nights: { type: integer, minimum: 1, maximum: 30 }
+        guest_name: { oneOf: [{ $ref: "#/components/schemas/GuestName" }, { type: "null" }] }
+    Booking:
+      type: object
+      required:
+        - id
+        - room_type_id
+        - check_in
+        - nights
+        - guest_name
+        - total_minor
+        - prepayment_minor
+        - currency
+        - status
+        - version
+        - created_at
+        - expires_at
+      properties:
+        id: { type: string, format: uuid }
+        room_type_id: { type: string }
+        check_in: { type: string, format: date }
+        nights: { type: integer }
+        guest_name: { type: [string, "null"] }
+        total_minor: { type: integer, description: Вартість усіх ночей }
+        prepayment_minor: { type: integer, description: Вартість першої ночі }
+        currency: { type: string }
+        status: { enum: [held, confirmed, expired, cancelled] }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: [string, "null"], format: date-time }
+    Operation:
+      type: object
+      required: [id, kind, booking_id, amount_minor, currency, status, version, result, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { const: prepayment }
+        booking_id: { type: string, format: uuid }
+        amount_minor: { type: integer }
+        currency: { type: string }
+        status: { enum: [pending, running, succeeded, failed] }
+        version: { type: integer }
+        result: { type: [object, "null"], description: "`effect_id` платежу або `reason` відмови" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Notification:
+      type: object
+      required: [id, position, kind, payload, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        position: { type: integer, minimum: 1, description: "1, 2, 3... без пропусків" }
+        kind: { type: string, examples: [booking.confirmed, prepayment.failed, room.ready, room_type.closed] }
+        payload: { type: object }
+        created_at: { type: string, format: date-time }
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+
+  responses:
+    BadRequest: { description: Запит не розібрано, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    Unauthorized: { description: Потрібен вхід, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    Forbidden: { description: Бракує прав або чужий Origin, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    NotFound: { description: Не знайдено, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    Conflict: { description: Поточний стан не дозволяє дію, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    Unprocessable: { description: Недопустимі дані, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    Unavailable:
+      description: Тимчасово недоступно, повторіть після паузи
+      headers:
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
