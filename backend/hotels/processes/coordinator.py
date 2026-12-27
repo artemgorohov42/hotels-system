@@ -5,8 +5,8 @@ import threading
 
 import httpx
 
-from ..application.leadership import Leadership
-from ..application.room_allocation import ROLE
+from ..application.dpc.leadership import Leadership
+from ..application.dpc.room_allocation import ROLE
 from ..config import settings
 from ..infrastructure.jsonlog import log
 

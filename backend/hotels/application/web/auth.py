@@ -8,9 +8,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid7
 
-from ..config import settings
-from ..infrastructure import db
-from ..infrastructure.repositories import outbox, users
+from ...config import settings
+from ...infrastructure import db
+from ...infrastructure.repositories import outbox, users
 
 # Verified when the login is unknown: the response time must not reveal which logins exist.
 _DUMMY_HASH = "scrypt$16384$8$1$00$" + "00" * 64

@@ -5,13 +5,14 @@ from datetime import UTC, datetime
 from typing import Any, ClassVar, Self
 from uuid import UUID, uuid7
 
-from ..domain.booking import BookingStatus, ensure_payable, ensure_transition
-from ..domain.errors import Conflict, NotFound
-from ..infrastructure import db
-from ..infrastructure.db import Connection
-from ..infrastructure.payment_gateway import ChargeResult
-from ..infrastructure.repositories import bookings, notifications, operations, outbox
-from .bookings import add_booking_event, get_own
+from ...domain.booking import BookingStatus, ensure_payable, ensure_transition
+from ...domain.errors import Conflict, NotFound
+from ...infrastructure import db
+from ...infrastructure.db import Connection
+from ...infrastructure.payment_gateway import ChargeResult
+from ...infrastructure.repositories import bookings, operations, outbox, processed_messages
+from ..shared.sale import add_booking_event
+from .bookings import get_own
 from .notifications import notify
 
 HANDLER = "prepayment"
@@ -87,7 +88,7 @@ async def mark_running(operation_id: UUID) -> None:
 async def apply_result(event_id: UUID, operation_id: UUID, charge: ChargeResult) -> bool:
     """The final state, the booking, the mark "handler, event" and the notification: one transaction."""
     async with db.transaction() as conn:
-        if not await notifications.mark_processed(conn, HANDLER, event_id):
+        if not await processed_messages.mark_processed(conn, HANDLER, event_id):
             return False
 
         result = {"effect_id": charge.effect_id} if charge.accepted else {"reason": charge.reason}

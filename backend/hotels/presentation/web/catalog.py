@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from ...application import catalog
+from ...application.web import catalog
 from .dependencies import StaffDep, get_current_user
 from .schemas import AvailabilityOut, CloseIn, CloseOut, HotelsOut
 

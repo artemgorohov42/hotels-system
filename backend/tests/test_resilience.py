@@ -17,9 +17,11 @@ import pytest
 from aiokafka.errors import KafkaConnectionError
 from fastapi import FastAPI
 
-from hotels.application import channel_bookings, integration, room_ready, stay_panel
+from hotels.application.dpc import channel_bookings, integration, stay_panel
+from hotels.application.web import room_ready
 from hotels.config import settings
 from hotels.domain.errors import InvalidRequest
+from hotels.domain.integration import IntegrationTask
 from hotels.infrastructure import effect_receiver, kafka, payment_gateway
 from hotels.infrastructure.errors import DependencyUnavailable
 from hotels.presentation.common import problems
@@ -168,7 +170,7 @@ def test_room_ready_only_for_a_confirmed_booking(
         sent.append(args)
 
     monkeypatch.setattr(room_ready, "db", SimpleNamespace(transaction=no_database))
-    monkeypatch.setattr(room_ready, "notifications", SimpleNamespace(mark_processed=mark_processed))
+    monkeypatch.setattr(room_ready, "processed_messages", SimpleNamespace(mark_processed=mark_processed))
     monkeypatch.setattr(room_ready, "bookings", SimpleNamespace(get_for_update=get_for_update))
     monkeypatch.setattr(room_ready, "notify", notify)
     asyncio.run(room_ready.handle(uuid4(), {"booking_id": str(uuid4())}))
@@ -229,12 +231,12 @@ class TestGateway:
 def test_extra_computations_are_refused_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
     release, entered = threading.Event(), threading.Semaphore(0)
 
-    def slow(_: integration.IntegrationTask) -> float:
+    def slow(_: IntegrationTask) -> float:
         entered.release()
         release.wait(10)
         return 1.0
 
-    monkeypatch.setattr(integration, "_run_processes", slow)
+    monkeypatch.setattr(integration.compute_processes, "compute_sum", slow)
     app = FastAPI()
     problems.install(app)
     app.include_router(compute.router)

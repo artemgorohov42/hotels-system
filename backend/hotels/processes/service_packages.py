@@ -6,7 +6,7 @@ python -m hotels service_packages backfill | on | off
 import argparse
 import asyncio
 
-from ..application import packages
+from ..application.shared import packages
 from ..infrastructure import db
 
 

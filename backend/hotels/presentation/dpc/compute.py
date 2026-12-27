@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 
-from ...application.integration import ComputeIsBusy, IntegrationTask, integrate
+from ...application.dpc.integration import ComputeIsBusy, integrate
+from ...domain.integration import IntegrationTask
 from ..common.problems import Problem
 from .dependencies import require_token
 from .schemas import ComputeIn, ComputeOut

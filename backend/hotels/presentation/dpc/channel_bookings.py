@@ -2,8 +2,8 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, Response
 
-from ...application import channel_effects, room_nights
-from ...application.channel_queue import QueueIsFull
+from ...application.dpc import channel_effects, room_nights
+from ...application.dpc.channel_queue import QueueIsFull
 from ...domain.errors import NotFound
 from ...domain.stay import Stay
 from ..common.problems import Problem

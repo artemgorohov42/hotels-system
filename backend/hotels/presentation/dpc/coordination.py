@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from ...application import leadership, room_allocation
+from ...application.dpc import leadership, room_allocation
 from .dependencies import require_token
 from .schemas import (
     AssignmentIn,

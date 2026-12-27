@@ -2,10 +2,10 @@
 
 import asyncio
 
-from ..config import settings
-from ..domain.stay import Quote, Stay, quote_stay
-from ..infrastructure.db import Connection
-from ..infrastructure.repositories import room_nights
+from ...config import settings
+from ...domain.stay import Quote, Stay, quote_stay
+from ...infrastructure.db import Connection
+from ...infrastructure.repositories import room_nights
 
 _RACE_WINDOW_S = 0.05
 

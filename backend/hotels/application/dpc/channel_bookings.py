@@ -6,14 +6,14 @@ from typing import Any, Protocol
 
 import psycopg
 
-from ..config import settings
-from ..domain.errors import Conflict, NotFound
-from ..domain.stay import Stay
-from ..infrastructure import db
-from ..infrastructure.jsonlog import log
-from ..infrastructure.repositories import channel_requests
+from ...config import settings
+from ...domain.errors import Conflict, NotFound
+from ...domain.stay import Stay
+from ...infrastructure import db
+from ...infrastructure.jsonlog import log
+from ...infrastructure.repositories import channel_requests
+from ..shared.sale import require_room_type
 from . import channel_effects
-from .catalog import require_room_type
 from .channel_queue import AdmissionQueue, WorkerPool
 from .channel_timing import Timing
 

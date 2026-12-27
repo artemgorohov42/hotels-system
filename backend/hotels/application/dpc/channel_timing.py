@@ -1,9 +1,10 @@
 """Time marks of channel bookings, taken with a monotonic clock of this process."""
 
-import statistics
 from collections import OrderedDict, deque
 from dataclasses import dataclass
 from time import perf_counter
+
+from ..shared.percentiles import percentiles
 
 KEEP = 10_000
 
@@ -68,11 +69,3 @@ class Timing:
 
     def percentiles(self) -> dict[str, dict[str, float | int | None]]:
         return {name: percentiles(list(values)) for name, values in self._samples.items()}
-
-
-def percentiles(values: list[float]) -> dict[str, float | int | None]:
-    if len(values) < 2:
-        only = round(values[0], 1) if values else None
-        return {"count": len(values), "p50": only, "p95": only, "p99": only}
-    cuts = statistics.quantiles(values, n=100, method="inclusive")
-    return {"count": len(values), **{f"p{q}": round(cuts[q - 1], 1) for q in (50, 95, 99)}}

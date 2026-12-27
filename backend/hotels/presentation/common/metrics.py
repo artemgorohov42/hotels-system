@@ -6,7 +6,7 @@ from collections import Counter, deque
 from collections.abc import Callable
 from typing import Any
 
-from ...application.channel_timing import percentiles
+from ...application.shared.percentiles import percentiles
 
 _WINDOW = 2000  # percentiles describe the current load, not the whole life of the process
 

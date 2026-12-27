@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from ...application import auth
+from ...application.web import auth
 from ..common.problems import Problem
 from .dependencies import CurrentUserDep
 from .schemas import LoginIn, MeOut, TokenOut

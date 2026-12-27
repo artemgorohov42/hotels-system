@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from ...application import auth, notifications
+from ...application.web import auth, notifications
 from .dependencies import CurrentUserDep
 from .schemas import HeadOut, NotificationsOut, TicketOut
 

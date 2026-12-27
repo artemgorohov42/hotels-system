@@ -5,11 +5,11 @@ from collections import defaultdict
 from collections.abc import Sequence
 from typing import Any
 
-from ..domain.errors import InvalidRequest
-from ..domain.service_package import PackageLine, ServicePackage, order_packages
-from ..infrastructure import db
-from ..infrastructure.db import Connection
-from ..infrastructure.repositories import packages as repository
+from ...domain.errors import InvalidRequest
+from ...domain.service_package import PackageLine, ServicePackage, order_packages
+from ...infrastructure import db
+from ...infrastructure.db import Connection
+from ...infrastructure.repositories import packages as repository
 
 PORTION = 500
 PAUSE_S = 0.05  # between portions the database serves guests

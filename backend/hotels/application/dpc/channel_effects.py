@@ -3,13 +3,13 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from ..domain.booking import BookingStatus
-from ..domain.errors import Conflict, DomainError, NotFound
-from ..domain.stay import Stay
-from ..infrastructure import db
-from ..infrastructure.db import Connection
-from ..infrastructure.repositories import channel_requests
-from .bookings import create
+from ...domain.booking import BookingStatus
+from ...domain.errors import Conflict, DomainError, NotFound
+from ...domain.stay import Stay
+from ...infrastructure import db
+from ...infrastructure.db import Connection
+from ...infrastructure.repositories import channel_requests
+from ..shared.sale import create
 
 
 @dataclass(frozen=True)

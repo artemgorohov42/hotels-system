@@ -7,12 +7,12 @@ from uuid import uuid4
 
 import pytest
 
-from hotels.application import integration
-from hotels.application.channel_queue import AdmissionQueue, QueueIsFull, WorkerPool
-from hotels.application.channel_timing import percentiles
-from hotels.application.idempotency import fingerprint
-from hotels.application.integration import IntegrationTask, split
-from hotels.application.prepayments import PrepaymentRequest
+from hotels.application.dpc import integration
+from hotels.application.dpc.channel_queue import AdmissionQueue, QueueIsFull, WorkerPool
+from hotels.application.shared.idempotency import fingerprint
+from hotels.application.shared.percentiles import percentiles
+from hotels.application.web.prepayments import PrepaymentRequest
+from hotels.domain.integration import IntegrationTask, split
 from hotels.presentation.web import cursor
 from hotels.presentation.web.schemas import BookingCreate
 

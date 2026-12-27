@@ -2,23 +2,19 @@
 
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
-from typing import Any
-from uuid import UUID, uuid7
+from uuid import UUID
 
-from ..config import settings
-from ..domain.booking import BookingStatus, ensure_transition
-from ..domain.errors import Conflict, NotFound
-from ..domain.stay import Stay, ensure_not_past
-from ..infrastructure import db
-from ..infrastructure.db import Connection
-from ..infrastructure.repositories import allocation, operations, outbox
-from ..infrastructure.repositories import bookings as repository
-from . import packages
-from .catalog import require_room_type
+from ...config import settings
+from ...domain.booking import BookingStatus, ensure_transition
+from ...domain.errors import Conflict, NotFound
+from ...domain.stay import Stay
+from ...infrastructure import db
+from ...infrastructure.db import Connection
+from ...infrastructure.repositories import allocation, operations
+from ...infrastructure.repositories import bookings as repository
+from ..shared.reservation import return_nights
+from ..shared.sale import Booking, add_booking_event, create
 from .notifications import notify
-from .reservation import return_nights, take_nights
-
-type Booking = dict[str, Any]
 
 
 async def get_own(conn: Connection, user_id: str, booking_id: UUID, *, lock: bool = False) -> Booking:
@@ -48,64 +44,6 @@ async def hold(
         expires_at=datetime.now(UTC) + timedelta(minutes=settings.hold_minutes),
         guest_name=guest_name,
         package_ids=package_ids,
-    )
-
-
-async def create(
-    conn: Connection,
-    *,
-    source: str,
-    user_id: str | None,
-    room_type_id: str,
-    stay: Stay,
-    status: BookingStatus,
-    expires_at: datetime | None = None,
-    guest_name: str | None = None,
-    package_ids: Sequence[str] = (),
-) -> Booking:
-    """The rules of a sale, the same for both channels.
-
-    All nights, the booking and its event are written in the caller's transaction.
-    """
-    room_type = await require_room_type(conn, room_type_id)
-    ensure_not_past(stay, room_type["tz"], datetime.now(UTC))
-
-    ordered = await packages.order(conn, room_type["hotel_id"], package_ids, stay.nights)
-    quote = await take_nights(conn, room_type_id, stay, sandbox=room_type["sandbox"])
-    booking = await repository.insert(
-        conn,
-        booking_id=uuid7(),
-        source=source,
-        user_id=user_id,
-        room_type_id=room_type_id,
-        stay=stay,
-        quote=quote,
-        currency=room_type["currency"],
-        status=status,
-        expires_at=expires_at,
-        guest_name=guest_name,
-        packages=ordered,
-    )
-    await add_booking_event(conn, "booking.created", booking)
-    return booking
-
-
-async def add_booking_event(conn: Connection, type: str, booking: Booking) -> None:
-    await outbox.add(
-        conn,
-        topic=outbox.DOMAIN_EVENTS,
-        key=str(booking["id"]),
-        type=type,
-        entity_id=booking["id"],
-        entity_version=booking["version"],
-        payload={
-            "booking_id": str(booking["id"]),
-            "source": booking["source"],
-            "room_type_id": booking["room_type_id"],
-            "check_in": booking["check_in"].isoformat(),
-            "nights": booking["nights"],
-            "status": booking["status"],
-        },
     )
 
 

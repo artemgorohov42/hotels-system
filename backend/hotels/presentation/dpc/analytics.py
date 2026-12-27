@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 
-from ...application import occupancy_report, stay_panel
+from ...application.dpc import occupancy_report, stay_panel
 from ...config import settings
 from .dependencies import require_token
 from .schemas import BatchPanelOut, JobOut, PanelOut, ReferenceOut, ReportOut, ReportRefreshIn

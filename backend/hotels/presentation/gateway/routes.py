@@ -4,7 +4,7 @@ from uuid import UUID
 from aiokafka.structs import ConsumerRecord
 from fastapi import APIRouter, WebSocket
 
-from ...application import auth
+from ...application.web import auth
 from ...config import settings
 from ...infrastructure.jsonlog import log
 from ..common.lifecycle import draining

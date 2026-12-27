@@ -3,23 +3,16 @@
 from datetime import date
 from typing import Any
 
-from ..domain.errors import InvalidRequest, NotFound
-from ..domain.stay import Stay
-from ..infrastructure import db
-from ..infrastructure.db import Connection
-from ..infrastructure.repositories import bookings
-from ..infrastructure.repositories import catalog as repository
-from . import packages
+from ...domain.errors import InvalidRequest
+from ...domain.stay import Stay
+from ...infrastructure import db
+from ...infrastructure.repositories import bookings
+from ...infrastructure.repositories import catalog as repository
+from ..shared import packages
+from ..shared.sale import require_room_type
 from .notifications import notify
 
 MAX_RANGE_DAYS = 366
-
-
-async def require_room_type(conn: Connection, room_type_id: str) -> dict[str, Any]:
-    room_type = await repository.get_room_type(conn, room_type_id)
-    if room_type is None:
-        raise NotFound("room-type-not-found", "Room type not found")
-    return room_type
 
 
 async def list_hotels() -> list[dict[str, Any]]:

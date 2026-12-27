@@ -6,9 +6,9 @@ from functools import lru_cache
 
 import httpx
 
-from ..config import settings
-from ..infrastructure.errors import DependencyUnavailable
-from ..infrastructure.etcd import Etcd
+from ...config import settings
+from ...infrastructure.errors import DependencyUnavailable
+from ...infrastructure.etcd import Etcd
 
 
 def _key(role: str) -> str:

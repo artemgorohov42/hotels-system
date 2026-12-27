@@ -111,11 +111,11 @@ flowchart LR
 ```
 
 - `domain` – правила без вводу‑виводу; поточний час завжди параметр.
-- `application` – сценарії та межі транзакцій.
+- `application` – сценарії та межі транзакцій: `web` – сайт, `dpc` – платформа, `shared` – спільне для обох (продаж, ночі, ідемпотентність). `web` і `dpc` не імпортують один одного.
 - `infrastructure` – SQL, Kafka, etcd, Ray, платіжний шлюз.
 - `presentation` – HTTP і WebSocket: схеми, коди відповідей.
 
-Напрям залежностей перевіряє [test_layers.py](backend/tests/test_layers.py).
+Напрям залежностей і поділ на `web` та `dpc` перевіряє [test_layers.py](backend/tests/test_layers.py).
 
 ### Шлях бронювання й сповіщення
 
@@ -151,7 +151,7 @@ sequenceDiagram
 | Питання | Відповідь |
 |---|---|
 | Спільні ідентифікатори | `room_type_id`, ніч (`date`), `booking_id` |
-| Хто займає ночі | сайт – для гостей, `api` – для каналів; обидва через [bookings.create](backend/hotels/application/bookings.py) під блокуванням рядків `room_night` |
+| Хто займає ночі | сайт – для гостей, `api` – для каналів; обидва через [sale.create](backend/hotels/application/shared/sale.py) під блокуванням рядків `room_night` |
 | Хто веде передоплату, скасування, строк | лише Web |
 | Хто призначає номер | лише розподільник DPC через `api` |
 | Події | `domain-events`: `booking.created`, `booking.cancelled`, `prepayment.requested`, `prepayment.succeeded`, `room.ready`; `notifications` – сповіщення гостям |
@@ -255,33 +255,33 @@ python experiments/run.py
 | О1.1 Модель області | [розділ 2](#модель-області), `domain/` | `backend/tests/test_domain.py` |
 | О1.2 Схема БД | [migrations](migrations) | обмеження `CHECK`, `UNIQUE`, `EXCLUDE` у БД |
 | О1.3 Контракт | [web.openapi.yaml](contracts/web.openapi.yaml), `presentation/common/problems.py` | redocly lint, `test_contracts.py` |
-| О1.4 Головна операція | `application/bookings.py`, `application/reservation.py` | `web1-contract` |
+| О1.4 Головна операція | `application/web/bookings.py`, `application/shared/sale.py`, `application/shared/reservation.py` | `web1-contract` |
 | О1.5 Список із курсором | `presentation/web/cursor.py`, `repositories/bookings.py` | `web1-contract` |
 | О1.6 `/health`, журнал | `presentation/common/http.py`, `infrastructure/jsonlog.py` | `web1-contract` |
 | О1.7 Клієнт | [client](client) | вручну в браузері |
 | **ЛР2. Одночасність і повтори** | | |
-| О2.1 Інваріант | `application/reservation.py`: `SELECT … FOR UPDATE` усіх ночей за зростанням дати | `web2-race` |
-| О2.2 Ідемпотентність | `application/idempotency.py` | `web2-idempotency` |
+| О2.1 Інваріант | `application/shared/reservation.py`: `SELECT … FOR UPDATE` усіх ночей за зростанням дати | `web2-race` |
+| О2.2 Ідемпотентність | `application/shared/idempotency.py` | `web2-idempotency` |
 | О2.3 Втрачена відповідь | `presentation/web/bookings.py`, `infrastructure/faults.py` | `web2-lost-response` |
 | О2.4 Повтори в клієнті | [retry.js](client/js/retry.js) | вручну: зупинити `app-a` і `app-b` |
 | **ЛР3. Доступ** | | |
-| О3.1 Вхід | `application/auth.py`: scrypt, у БД лише хеш токена | `web3-access` |
-| О3.2 Доступ до об'єктів | `application/bookings.get_own`, `presentation/web/dependencies.py` | `web3-access` |
+| О3.1 Вхід | `application/web/auth.py`: scrypt, у БД лише хеш токена | `web3-access` |
+| О3.2 Доступ до об'єктів | `application/web/bookings.get_own`, `presentation/web/dependencies.py` | `web3-access` |
 | О3.3 Захист від чужих сайтів | `presentation/web/browser_guard.py` | `web3-access`, [evil-origin](tools/evil-origin/index.html) |
 | О3.4 Доступ у клієнті | [app.js](client/js/app.js) | вручну: чуже бронювання, закриття типу |
 | **ЛР4. Асинхронна операція** | | |
-| О4.1 Операція 202 | `application/prepayments.py` | `web4-prepayment` |
+| О4.1 Операція 202 | `application/web/prepayments.py` | `web4-prepayment` |
 | О4.2 Outbox і публікатор | `repositories/outbox.py`, `processes/publisher.py` | `web4-prepayment` |
 | О4.3 Обробник | `processes/worker.py`, `infrastructure/payment_gateway.py` | `web4-prepayment` |
 | О4.4 Керовані відмови | `processes/publisher.py`, `processes/worker.py` | `web4-prepayment` |
 | О4.5 Опитування в клієнті | [api.js](client/js/api.js) | вручну: кнопка передоплати |
 | **ЛР5. Сповіщення наживо** | | |
-| О5.1 Квиток WebSocket | `application/auth.py`, `presentation/gateway/routes.py` | `web5-notifications` |
+| О5.1 Квиток WebSocket | `application/web/auth.py`, `presentation/gateway/routes.py` | `web5-notifications` |
 | О5.2 Два шлюзи | `processes/gateway.py`: окрема група Kafka в кожного | `web5-notifications` |
-| О5.3 Стрічка | `application/notifications.py`: позиції без пропусків | `web5-notifications` |
+| О5.3 Стрічка | `application/web/notifications.py`: позиції без пропусків | `web5-notifications` |
 | О5.4 Клієнт | [notifications.js](client/js/notifications.js) | вручну |
 | **ЛР6. Зміна системи** | | |
-| О6.1 Запланована зміна | міграції 008–012, `application/packages.py` | `web6-rolling-update`, `web6-rollback-boundary` |
+| О6.1 Запланована зміна | міграції 008–012, `application/shared/packages.py` | `web6-rolling-update`, `web6-rollback-boundary` |
 | О6.2 Сумісність | [contracts/compat](contracts/compat) | `web6-compatibility` |
 | О6.3 Коректне завершення | `presentation/common/lifecycle.py` | `web6-shutdown` |
 | О6.4 Оновлення під навантаженням | [nginx.conf](deploy/nginx/nginx.conf), [web_update.py](experiments/web_update.py) | `web6-rolling-update` |
@@ -322,19 +322,19 @@ python experiments/run.py
 |---|---|---|
 | **ЛР1. Черга й спільний ресурс** | | |
 | О1.1 Приймання 202 | `presentation/dpc/channel_bookings.py` | `dpc1-queue` |
-| О1.2 Обмежена черга | `application/channel_queue.py` | `dpc1-queue` |
+| О1.2 Обмежена черга | `application/dpc/channel_queue.py` | `dpc1-queue` |
 | О1.3 Рівно `WORKERS` | `channel_queue.WorkerPool` | `dpc1-queue` |
-| О1.4 Захист ресурсу | `application/reservation.py` | `dpc1-resource` |
-| О1.5 Час і метрики | `application/channel_timing.py`, `GET /metrics` | `dpc1-queue` |
+| О1.4 Захист ресурсу | `application/shared/reservation.py` | `dpc1-resource` |
+| О1.5 Час і метрики | `application/dpc/channel_timing.py`, `GET /metrics` | `dpc1-queue` |
 | **ЛР2. Паралельне інтегрування** | | |
-| О2.1 Розрахунок | `application/integration.py` | `dpc2-accuracy` |
+| О2.1 Розрахунок | `domain/integration.py`, `application/dpc/integration.py` | `dpc2-accuracy` |
 | О2.2 Точність | `domain/occupancy.py` | `dpc2-accuracy` |
 | О2.3 Прискорення | `POST /v1/compute` | `dpc2-speedup` |
-| О2.4 Спільна сума | режими `none`, `lock`, `local` | `dpc2-shared-sum` |
+| О2.4 Спільна сума | `infrastructure/compute_processes.py`: режими `none`, `lock`, `local` | `dpc2-shared-sum` |
 | **ЛР3. Ray** | | |
 | О3.1 Задачі Ray | `infrastructure/ray_executor.py`, `effect_receiver.py` | `dpc3-lost-ack` |
 | О3.2 Ліміт задач | `IN_FLIGHT_LIMIT` | `dpc3-in-flight` |
-| О3.3 Атомарний ефект | `application/channel_effects.py`, таблиця `booking_effect` | `dpc3-lost-ack` |
+| О3.3 Атомарний ефект | `application/dpc/channel_effects.py`, таблиця `booking_effect` | `dpc3-lost-ack` |
 | О3.4 Відмова після ефекту | `after_effect_before_ack` | `dpc3-lost-ack` |
 | **ЛР4. Spark** | | |
 | О4.1 Дані | [generate_history.py](tools/generator/generate_history.py): 1 000 000 рядків, 30 % в одному готелі | `dpc4-report` |
@@ -349,8 +349,8 @@ python experiments/run.py
 | О5.4 Відновлення | checkpoint і upsert за ключем вікна | `dpc5-recovery` |
 | О5.5 Пакетне порівняння | `domain/stay_panel.py`, `GET /v1/panel/batch` | `dpc5-recovery` |
 | **ЛР6. Координація** | | |
-| О6.1 Роль через оренду | `application/leadership.py`, `processes/coordinator.py` | `dpc6-failover` |
-| О6.2 Перевірка покоління | `application/room_allocation.py` | `dpc6-fencing` |
+| О6.1 Роль через оренду | `application/dpc/leadership.py`, `processes/coordinator.py` | `dpc6-failover` |
+| О6.2 Перевірка покоління | `application/dpc/room_allocation.py` | `dpc6-fencing` |
 | О6.3 Пауза й історія | `GET /v1/history`, `GET /v1/history/check` | `dpc6-fencing` |
 
 **Черга ЛР1.** Примітив синхронізації – `asyncio.Queue`; місце в ній резервується до запису в базу, без `await` між перевіркою та зміною. Коли черга порожня, обробник чекає у `get()` на future й не споживає процесор. Перцентилі в `/metrics` пораховано для трьох інтервалів одного запиту: очікування в черзі, оброблення й очікування першого читання результату. Це не час відповіді HTTP.

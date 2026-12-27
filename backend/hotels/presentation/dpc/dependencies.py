@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import Depends, Header, Request
 
-from ...application.channel_bookings import ChannelBookings
+from ...application.dpc.channel_bookings import ChannelBookings
 from ...config import settings
 from ..common.problems import Problem
 

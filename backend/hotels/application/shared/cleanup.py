@@ -2,8 +2,8 @@
 
 from datetime import timedelta
 
-from ..infrastructure import db
-from ..infrastructure.repositories import idempotency, notifications, outbox, users
+from ...infrastructure import db
+from ...infrastructure.repositories import idempotency, outbox, processed_messages, users
 
 PORTION = 500
 
@@ -23,5 +23,5 @@ async def delete_old_rows() -> int:
     async with db.transaction() as conn:
         deleted += await outbox.delete_published(conn, KEEP_PUBLISHED, PORTION)
     async with db.transaction() as conn:
-        deleted += await notifications.delete_old_marks(conn, KEEP_MARKS, PORTION)
+        deleted += await processed_messages.delete_old(conn, KEEP_MARKS, PORTION)
     return deleted

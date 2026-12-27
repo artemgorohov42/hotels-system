@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from ...application.idempotency import KeyInProgress
+from ...application.shared.idempotency import KeyInProgress
 from ...config import settings
 from ...domain.errors import Conflict, DomainError, InvalidRequest, NotFound
 from ...infrastructure.errors import DependencyUnavailable

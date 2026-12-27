@@ -5,13 +5,13 @@ from uuid import UUID
 
 import psycopg
 
-from ..config import settings
-from ..domain.booking import BookingStatus
-from ..domain.errors import Conflict, DomainError, NotFound, StaleGeneration
-from ..domain.stay import Stay
-from ..infrastructure import db
-from ..infrastructure.db import Connection
-from ..infrastructure.repositories import allocation, bookings, catalog, outbox
+from ...config import settings
+from ...domain.booking import BookingStatus
+from ...domain.errors import Conflict, DomainError, NotFound, StaleGeneration
+from ...domain.stay import Stay
+from ...infrastructure import db
+from ...infrastructure.db import Connection
+from ...infrastructure.repositories import allocation, bookings, catalog, outbox
 
 ROLE = "room-allocator"
 

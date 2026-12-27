@@ -6,11 +6,11 @@ from typing import Any
 
 from aiokafka.errors import UnknownTopicOrPartitionError
 
-from ..config import settings
-from ..domain.errors import InvalidRequest, NotFound
-from ..domain.stay_panel import StayEvent, count_check_ins
-from ..infrastructure import db, kafka
-from ..infrastructure.repositories import panel as repository
+from ...config import settings
+from ...domain.errors import InvalidRequest, NotFound
+from ...domain.stay_panel import StayEvent, count_check_ins
+from ...infrastructure import db, kafka
+from ...infrastructure.repositories import panel as repository
 
 
 async def get_stream_windows(panel: str) -> list[dict[str, Any]]:

@@ -3,8 +3,8 @@ from uuid import UUID
 
 from fastapi import Depends, Header, Path
 
-from ...application import auth
-from ...application.auth import CurrentUser
+from ...application.web import auth
+from ...application.web.auth import CurrentUser
 from ...domain.errors import NotFound
 from ..common.problems import Problem
 

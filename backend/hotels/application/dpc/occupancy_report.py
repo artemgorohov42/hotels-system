@@ -6,10 +6,10 @@ from typing import Any
 
 import pyarrow.dataset as ds
 
-from ..config import settings
-from ..domain.errors import NotFound
-from ..domain.occupancy_report import Booking, compute_report
-from ..infrastructure import spark_runner
+from ...config import settings
+from ...domain.errors import NotFound
+from ...domain.occupancy_report import Booking, compute_report
+from ...infrastructure import spark_runner
 
 SCRIPT = "occupancy_report.py"
 _POINTER = "reports/current.json"

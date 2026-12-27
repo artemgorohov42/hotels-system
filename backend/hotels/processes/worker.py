@@ -9,7 +9,8 @@ import httpx
 import psycopg
 from aiokafka.structs import ConsumerRecord
 
-from ..application import bookings, cleanup, prepayments, room_ready
+from ..application.shared import cleanup
+from ..application.web import bookings, prepayments, room_ready
 from ..config import settings
 from ..infrastructure import kafka, payment_gateway
 from ..infrastructure.faults import fault

@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.responses import PlainTextResponse
 
-from ..application.channel_bookings import ChannelBookings, Executor, LocalExecutor
+from ..application.dpc.channel_bookings import ChannelBookings, Executor, LocalExecutor
 from ..config import settings
 from ..infrastructure import db
 from ..infrastructure.jsonlog import log

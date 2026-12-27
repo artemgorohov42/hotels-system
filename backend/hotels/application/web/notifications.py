@@ -3,10 +3,10 @@
 from typing import Any
 from uuid import uuid7
 
-from ..infrastructure import db
-from ..infrastructure.db import Connection
-from ..infrastructure.repositories import notifications as feed
-from ..infrastructure.repositories import outbox
+from ...infrastructure import db
+from ...infrastructure.db import Connection
+from ...infrastructure.repositories import notifications as feed
+from ...infrastructure.repositories import outbox
 
 
 async def notify(conn: Connection, user_id: str, kind: str, payload: dict[str, Any]) -> None:

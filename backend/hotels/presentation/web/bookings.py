@@ -3,8 +3,8 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response
 from fastapi.responses import JSONResponse
 
-from ...application import bookings, prepayments
-from ...application.idempotency import Reply, run_once
+from ...application.shared.idempotency import Reply, run_once
+from ...application.web import bookings, prepayments
 from ...domain.stay import Stay
 from ...infrastructure.db import Connection
 from ...infrastructure.faults import fault
