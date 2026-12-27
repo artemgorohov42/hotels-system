@@ -17,6 +17,12 @@ from ..domain import occupancy
 SHARED_UPDATES = 200_000  # how many times the processes touch the shared sum in total
 
 _one_at_a_time = threading.Lock()  # parallel experiments would compete for the same cores
+# One task computes and three wait. Each holds a thread of the pool that serves the other routes too.
+_places = threading.BoundedSemaphore(4)
+
+
+class ComputeIsBusy(Exception):
+    pass
 
 
 @dataclass(frozen=True)
@@ -75,10 +81,15 @@ def _send_local_sum(task: IntegrationTask, steps: range, results: Any) -> None:
 
 def integrate(task: IntegrationTask) -> dict[str, Any]:
     """`wall_s` covers starting the processes, computing and passing the results back."""
-    with _one_at_a_time:
-        started = perf_counter()
-        total = _run_processes(task)
-        wall_s = perf_counter() - started
+    if not _places.acquire(blocking=False):
+        raise ComputeIsBusy
+    try:
+        with _one_at_a_time:
+            started = perf_counter()
+            total = _run_processes(task)
+            wall_s = perf_counter() - started
+    finally:
+        _places.release()
 
     value = total * (task.b - task.a) / task.n
     reference = occupancy.room_nights(task.a, task.b)

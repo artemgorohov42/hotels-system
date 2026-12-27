@@ -218,6 +218,11 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "422": { $ref: "#/components/responses/Unprocessable" }
+        "429":
+          description: Одне обчислення виконується й три чекають, повторіть після паузи
+          headers:
+            Retry-After: { description: Пауза в секундах, schema: { type: integer } }
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
 
   /v1/reports/main/refresh:
     post:
@@ -317,6 +322,7 @@ paths:
       tags: [analytics]
       operationId: getBatchPanel
       summary: Ті самі вікна, пораховані пакетно за всією темою Kafka
+      description: Неповні події пропускаються, як і в потоці. Тема, де немає жодної події заїзду, – 422.
       parameters:
         - { name: topic, in: query, schema: { type: string, default: stay-events } }
         - { name: watermark_minutes, in: query, schema: { type: integer, minimum: 0, maximum: 1440 } }
@@ -333,6 +339,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/Unprocessable" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/coordinator:
     get:

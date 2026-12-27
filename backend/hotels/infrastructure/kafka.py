@@ -7,9 +7,13 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
+from aiokafka.errors import KafkaError, UnknownTopicOrPartitionError
 from aiokafka.structs import ConsumerRecord
 
 from ..config import settings
+from .errors import DependencyUnavailable
+
+READ_TOPIC_TIMEOUT_S = 60
 
 type Handler = Callable[[ConsumerRecord], Awaitable[None]]
 
@@ -50,8 +54,18 @@ async def consume(topic: str, group_id: str, handle: Handler, stop: asyncio.Even
         await consumer.stop()
 
 
-async def read_topic(topic: str) -> list[dict[str, Any]]:
-    """Everything stored in the topic at the moment of the call."""
+async def read_topic(topic: str) -> list[Any]:
+    """Everything stored in the topic at the moment of the call; None for a message that is not JSON."""
+    try:
+        async with asyncio.timeout(READ_TOPIC_TIMEOUT_S):  # without the broker a started read never ends
+            return await _read_topic(topic)
+    except UnknownTopicOrPartitionError:
+        raise
+    except (KafkaError, TimeoutError) as exc:
+        raise DependencyUnavailable("Kafka") from exc
+
+
+async def _read_topic(topic: str) -> list[Any]:
     consumer = AIOKafkaConsumer(
         topic, bootstrap_servers=settings.kafka_bootstrap, enable_auto_commit=False, request_timeout_ms=5000
     )
@@ -61,11 +75,18 @@ async def read_topic(topic: str) -> list[dict[str, Any]]:
         ends = await consumer.end_offsets(partitions)
         await consumer.seek_to_beginning(*partitions)
 
-        events: list[dict[str, Any]] = []
+        events: list[Any] = []
         for partition in partitions:
             while await consumer.position(partition) < ends[partition]:
                 batch = await consumer.getmany(partition, timeout_ms=1000)
-                events.extend(json.loads(record.value) for record in batch.get(partition, ()))
+                events.extend(_decode(record.value) for record in batch.get(partition, ()))
         return events
     finally:
         await consumer.stop()
+
+
+def _decode(value: bytes | None) -> Any:
+    try:
+        return json.loads(value or b"null")
+    except ValueError:
+        return None

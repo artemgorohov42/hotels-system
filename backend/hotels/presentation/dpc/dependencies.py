@@ -14,7 +14,8 @@ async def require_token(authorization: Annotated[str | None, Header()] = None) -
         raise Problem(401, "unauthorized", "API token required", headers={"WWW-Authenticate": "Bearer"})
 
 
-def get_channel_bookings(request: Request) -> ChannelBookings:
+async def get_channel_bookings(request: Request) -> ChannelBookings:
+    """`async`, so that it needs no thread: long computations may hold them."""
     return request.app.state.channel_bookings
 
 

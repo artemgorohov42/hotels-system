@@ -224,6 +224,16 @@ class Topic:
     def send(self, part: str) -> None:
         self.api("python", "-m", "hotels", "replay_events", f"{self.file}.{part}", "--topic", self.name)
 
+    def send_broken(self) -> None:
+        """A check-in without a hotel, one without an id, one with a broken time and a text."""
+        moment = "2026-06-01T00:10:00Z"
+        event = {"event_id": "broken", "hotel_id": "lviv", "kind": "check_in", "event_time": moment}
+        broken = [{**event, "hotel_id": None}, {**event, "event_id": None}, {**event, "event_time": "soon"}]
+        lines = [json.dumps(row) for row in broken] + ["not json"]
+        compose("exec", "-T", "kafka", "/opt/kafka/bin/kafka-console-producer.sh",
+                "--bootstrap-server", "localhost:9092", "--topic", self.name,
+                stdin="\n".join(lines) + "\n")  # fmt: skip
+
     def start(self, watermark: int, instance: int = 1) -> str:
         """The panel and the checkpoint depend on the watermark only: a second instance resumes the first."""
         panel = f"{self.name}-{watermark}"
@@ -277,6 +287,7 @@ def settled(panel: str, quiet_s: float = 9) -> dict[tuple[str, str], int]:
 )
 def recovery() -> dict[str, Any]:
     with Topic("normal") as topic:
+        topic.send_broken()  # must neither stop the stream nor be counted
         topic.send("events")
         panel = topic.start(20)
         wait_for(lambda: len(windows(panel)) >= 20, 120, "first windows")
@@ -319,6 +330,7 @@ def recovery() -> dict[str, Any]:
         "windows_after_tick": len(after_tick),
         "last_window_before_tick": last_window(before_tick),
         "last_window_after_tick": last_window(after_tick),
+        "broken_events_skipped": 4,
         "equal_to_batch": True,
     }
 

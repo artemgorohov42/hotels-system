@@ -6,6 +6,7 @@ import random
 from uuid import UUID
 
 import httpx
+import psycopg
 from aiokafka.structs import ConsumerRecord
 
 from ..application import bookings, cleanup, prepayments, room_ready
@@ -19,6 +20,7 @@ from ._background import keep_running, run, sleep_or_stop
 CONSUMERS = 3  # one per partition: a slow payment delays only its own partition
 MAINTENANCE_PAUSE_S = 5
 MAX_BACKOFF_S = 10
+MAX_ATTEMPTS = 5
 
 
 class Interrupted(Exception):
@@ -31,6 +33,26 @@ class EventHandler:
         self._stop = stop
 
     async def handle(self, record: ConsumerRecord) -> None:
+        """An event that fails every time is set aside, otherwise it would stop its partition for good.
+
+        It stays in the topic at the logged offset. An outage of the database is not its fault: the
+        error goes up, the offset is not committed and the event is read again.
+        """
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            try:
+                return await self._dispatch(record)
+            except Interrupted, psycopg.OperationalError:
+                raise
+            except Exception as exc:
+                where = {"topic": record.topic, "partition": record.partition, "offset": record.offset}
+                name = "event.failed" if attempt < MAX_ATTEMPTS else "event.set_aside"
+                log(name, **where, attempt=attempt, error=type(exc).__name__, detail=str(exc)[:300])
+                if attempt < MAX_ATTEMPTS:
+                    await sleep_or_stop(self._stop, attempt)
+                    if self._stop.is_set():
+                        raise Interrupted from exc
+
+    async def _dispatch(self, record: ConsumerRecord) -> None:
         event = json.loads(record.value)
         event_id, payload = UUID(event["id"]), event["payload"]
         if event["type"] == "prepayment.requested":

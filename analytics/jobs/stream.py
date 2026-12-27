@@ -1,6 +1,7 @@
 """Lab 5: check-ins per hotel in one-hour windows of event time.
 
-Kafka ─► watermark ─► repeated event_id dropped ─► windows ─► closed windows only ─► panel_window
+Kafka ─► incomplete events dropped ─► watermark ─► repeated event_id dropped ─► windows
+      ─► closed windows only ─► panel_window
 """
 
 import os
@@ -8,6 +9,7 @@ import os
 import psycopg
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
+from pyspark.sql.streaming.listener import StreamingQueryListener
 
 EVENT = "event_id string, event_time timestamp, hotel_id string, kind string"
 
@@ -30,6 +32,26 @@ def read_events(spark: SparkSession) -> DataFrame:
     if MAX_OFFSETS:
         reader = reader.option("maxOffsetsPerTrigger", MAX_OFFSETS)
     return reader.load().select(F.from_json(F.col("value").cast("string"), EVENT).alias("e")).select("e.*")
+
+
+def drop_incomplete(events: DataFrame) -> DataFrame:
+    """A null hotel would break the key of `panel_window`, and Spark would repeat that batch forever."""
+    complete = F.col("event_id").isNotNull() & F.col("event_time").isNotNull() & F.col("hotel_id").isNotNull()
+    return events.observe("events", F.count_if(~complete).alias("incomplete")).where(complete)
+
+
+class DropLog(StreamingQueryListener):
+    def onQueryStarted(self, event) -> None: ...
+
+    def onQueryIdle(self, event) -> None: ...
+
+    def onQueryTerminated(self, event) -> None: ...
+
+    def onQueryProgress(self, event) -> None:
+        observed = event.progress.observedMetrics.get("events")
+        if observed and observed["incomplete"]:
+            batch, count = event.progress.batchId, observed["incomplete"]
+            print(f"batch {batch}: {count} incomplete events dropped", flush=True)
 
 
 def count_check_ins(events: DataFrame) -> DataFrame:
@@ -79,8 +101,9 @@ def main() -> None:
         .getOrCreate()
     )
     spark.sparkContext.setLogLevel("WARN")
+    spark.streams.addListener(DropLog())
     (
-        count_check_ins(read_events(spark))
+        count_check_ins(drop_incomplete(read_events(spark)))
         .writeStream.outputMode("append")  # a window appears once, when the watermark has passed its end
         .option("checkpointLocation", CHECKPOINT)
         .trigger(processingTime=TRIGGER)

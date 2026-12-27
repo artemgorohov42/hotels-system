@@ -1,13 +1,13 @@
 """Panel of the stream and its batch counterpart."""
 
 from dataclasses import asdict
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 from aiokafka.errors import UnknownTopicOrPartitionError
 
 from ..config import settings
-from ..domain.errors import NotFound
+from ..domain.errors import InvalidRequest, NotFound
 from ..domain.stay_panel import StayEvent, count_check_ins
 from ..infrastructure import db, kafka
 from ..infrastructure.repositories import panel as repository
@@ -25,8 +25,7 @@ async def compute_batch_windows(topic: str, watermark_minutes: int | None) -> li
         stored = await kafka.read_topic(topic)
     except UnknownTopicOrPartitionError:
         raise NotFound("topic-not-found", f"No topic {topic!r}") from None
-    events = [
-        StayEvent(e["event_id"], e["hotel_id"], e["kind"], datetime.fromisoformat(e["event_time"]))
-        for e in stored
-    ]
+    events = [event for event in map(StayEvent.parse, stored) if event]
+    if stored and not events:
+        raise InvalidRequest("not-stay-events", f"Topic {topic!r} has no stay events")
     return [asdict(window) for window in count_check_ins(events, delay)]

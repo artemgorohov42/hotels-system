@@ -4,6 +4,8 @@ import asyncio
 import random
 from typing import Any, Protocol
 
+import psycopg
+
 from ..config import settings
 from ..domain.errors import Conflict, NotFound
 from ..domain.stay import Stay
@@ -16,6 +18,7 @@ from .channel_queue import AdmissionQueue, WorkerPool
 from .channel_timing import Timing
 
 FINAL_STATES = ("done", "rejected", "failed")
+MAX_PAUSE_S = 10
 
 
 class Executor(Protocol):
@@ -97,11 +100,22 @@ class ChannelBookings:
             self.timing.finished(request_id)
 
     async def _fail(self, request_id: str, reason: str) -> None:
-        """Unless the effect has been applied meanwhile: a final state never changes."""
-        try:
-            async with db.transaction() as conn:
-                request = await channel_requests.get(conn, request_id, lock=True)
-                if request["state"] not in FINAL_STATES:
-                    await channel_requests.finish(conn, request_id, "failed", reason)
-        except Exception as exc:
-            log("channel.state_lost", request_id=request_id, error=type(exc).__name__)
+        """Unless the effect has been applied meanwhile: a final state never changes.
+
+        While the database is down the worker waits here, and the rest of the queue stays untouched.
+        """
+        pause = 1
+        while True:
+            try:
+                async with db.transaction() as conn:
+                    request = await channel_requests.get(conn, request_id, lock=True)
+                    if request["state"] not in FINAL_STATES:
+                        await channel_requests.finish(conn, request_id, "failed", reason)
+                return
+            except psycopg.OperationalError as exc:
+                log("channel.state_retry", request_id=request_id, error=type(exc).__name__)
+            except Exception as exc:
+                log("channel.state_lost", request_id=request_id, error=type(exc).__name__)
+                return
+            await asyncio.sleep(pause)
+            pause = min(pause * 2, MAX_PAUSE_S)

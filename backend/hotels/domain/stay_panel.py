@@ -4,6 +4,7 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any, Self
 
 WINDOW = timedelta(hours=1)
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
@@ -15,6 +16,20 @@ class StayEvent:
     hotel_id: str
     kind: str
     event_time: datetime
+
+    @classmethod
+    def parse(cls, message: Any) -> Self | None:
+        """None if a required field is missing or broken: the stream drops the same events."""
+        try:
+            required = message["event_id"], message["hotel_id"]
+            moment = datetime.fromisoformat(message["event_time"])
+        except KeyError, TypeError, ValueError:
+            return None
+        if None in required:
+            return None
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=UTC)
+        return cls(*map(str, required), str(message.get("kind")), moment)
 
 
 @dataclass(frozen=True)

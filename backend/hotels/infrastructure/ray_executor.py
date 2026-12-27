@@ -8,13 +8,12 @@ import httpx
 import ray
 
 from ..config import settings
+from .effect_receiver import send_effect
 from .faults import fault
 from .jsonlog import log
 
-RECEIVER_TIMEOUT_S = 10
 
-
-@ray.remote(num_cpus=0.25, max_retries=3, retry_exceptions=[httpx.TransportError])
+@ray.remote(num_cpus=0.25, max_retries=3)
 def confirm_in_channel(request_id: str, slow_call_ms: tuple[int, int]) -> str:
     """The slow call, then the effect is sent to the receiver: the task itself never writes to the database.
 
@@ -22,14 +21,10 @@ def confirm_in_channel(request_id: str, slow_call_ms: tuple[int, int]) -> str:
     argument, so all attempts have the same one.
     """
     time.sleep(random.uniform(*slow_call_ms) / 1000)
-    response = httpx.post(
-        f"{settings.receiver_url}/v1/channel-bookings/{request_id}/effect",
-        headers={"Authorization": f"Bearer {settings.api_token}"},
-        timeout=RECEIVER_TIMEOUT_S,
-    )
-    response.raise_for_status()
+    with httpx.Client() as client:
+        decision = send_effect(client, request_id)
     fault("after_effect_before_ack")
-    return response.json()["decision"]
+    return decision
 
 
 class RayExecutor:

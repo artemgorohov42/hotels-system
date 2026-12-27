@@ -1,9 +1,8 @@
-import asyncio
 import json
 from uuid import UUID
 
 from aiokafka.structs import ConsumerRecord
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, WebSocket
 
 from ...application import auth
 from ...config import settings
@@ -20,10 +19,10 @@ async def on_message(record: ConsumerRecord) -> None:
     event = json.loads(record.value)
     payload = event["payload"]
     if event["type"] == "notification.created":
-        delivered = await hub.deliver(payload["user_id"], {"type": "notification", **payload["notification"]})
-        log("ws.delivered", position=payload["notification"]["position"], connections=delivered)
+        connections = hub.deliver(payload["user_id"], {"type": "notification", **payload["notification"]})
+        log("ws.queued", position=payload["notification"]["position"], connections=connections)
     elif event["type"] == "session.closed":
-        await hub.close_session(payload["user_id"], UUID(payload["session_id"]))
+        hub.close_session(payload["user_id"], UUID(payload["session_id"]))
 
 
 @router.websocket("/v1/ws")
@@ -44,14 +43,11 @@ async def open_channel(socket: WebSocket, ticket: str = "") -> None:
     log("ws.opened", user_id=user_id, connections=len(hub))
     try:
         # Read after hub.add(): a logout between the ticket and hub.add() has not found this connection.
-        async with asyncio.timeout(await auth.get_session_seconds_left(session_id)):
-            await connection.send({"type": "hello", "gateway": settings.instance})
-            while True:
-                await socket.receive_text()  # the channel is one-way; reading detects the disconnect
-    except TimeoutError:  # the session has ended
-        await connection.close(SESSION_CLOSED)
-    except WebSocketDisconnect, RuntimeError:
-        pass
+        seconds_left = await auth.get_session_seconds_left(session_id)
+        connection.send({"type": "hello", "gateway": settings.instance})
+        code = await connection.serve(seconds_left)
     finally:
         hub.remove(connection)
         log("ws.closed", user_id=user_id, connections=len(hub))
+    if code is not None:
+        await connection.close(code)
