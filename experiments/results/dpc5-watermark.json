@@ -1,0 +1,20 @@
+{
+  "items": "О5.3",
+  "claim": "Менший watermark закриває вікна раніше, але губить запізнілі події",
+  "finished_at": "2026-12-27T12:48:04+02:00",
+  "seconds": 81.6,
+  "measured": {
+    "check_ins": 14469,
+    "watermark_5_min": {
+      "counted": 14328,
+      "lost": 141,
+      "lost_percent": 0.97
+    },
+    "watermark_60_min": {
+      "counted": 14469,
+      "lost": 0
+    },
+    "windows_closed_later_by_batches_mean": 2.12,
+    "minutes_of_event_time_in_a_batch": 25
+  }
+}

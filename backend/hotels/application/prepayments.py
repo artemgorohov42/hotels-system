@@ -1,7 +1,8 @@
 """Prepayment of the first night: a long operation finished by the event handler."""
 
+from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, ClassVar, Self
 from uuid import UUID, uuid7
 
 from ..domain.booking import BookingStatus, ensure_payable, ensure_transition
@@ -14,6 +15,33 @@ from .bookings import add_booking_event, get_own
 from .notifications import notify
 
 HANDLER = "prepayment"
+
+
+@dataclass(frozen=True)
+class PrepaymentRequest:
+    """Event `prepayment.requested`. Version 2 added the packages; events of version 1 may still wait
+    in the broker or in the outbox after an update, so both are read."""
+
+    SCHEMA_VERSION: ClassVar[int] = 2
+
+    operation_id: UUID
+    amount_minor: int
+    currency: str
+    packages: tuple[str, ...] = ()
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> Self:
+        return cls(
+            UUID(payload["operation_id"]),
+            payload["amount_minor"],
+            payload["currency"],
+            tuple(payload.get("packages", ())),
+        )
+
+    @property
+    def description(self) -> str:
+        """Shown to the guest by the bank."""
+        return ", ".join(["Передоплата бронювання", *self.packages])
 
 
 async def start(conn: Connection, user_id: str, booking_id: UUID) -> dict[str, Any]:
@@ -36,7 +64,9 @@ async def start(conn: Connection, user_id: str, booking_id: UUID) -> dict[str, A
             "booking_id": str(booking_id),
             "amount_minor": operation["amount_minor"],
             "currency": operation["currency"],
+            "packages": [line["name"] for line in booking["packages"]],
         },
+        schema_version=PrepaymentRequest.SCHEMA_VERSION,
     )
     return operation
 

@@ -1,0 +1,24 @@
+{
+  "items": "О3.1 О3.2 О3.3",
+  "claim": "Чужий об'єкт – 404, функція персоналу – 403, чужий сайт нічого не змінює",
+  "finished_at": "2026-12-27T12:35:24+02:00",
+  "seconds": 1.6,
+  "measured": {
+    "answers": {
+      "X-User-Id without a token": 401,
+      "foreign booking": 404,
+      "foreign cancel": 404,
+      "status in PATCH": 422,
+      "owner in PATCH": 422,
+      "guest closes a room type": 403,
+      "foreign Origin": 403,
+      "cross-site form": 403,
+      "staff closes": 200
+    },
+    "cors": {
+      "http://localhost:8081": "http://localhost:8081",
+      "http://localhost:8082": null
+    },
+    "after_logout": 401
+  }
+}

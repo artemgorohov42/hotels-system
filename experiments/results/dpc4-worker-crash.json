@@ -1,0 +1,13 @@
+{
+  "items": "О4.5",
+  "claim": "Spark worker гине під час звіту: задачі повторюються, результат той самий",
+  "finished_at": "2026-12-27T12:31:25+02:00",
+  "seconds": 51.3,
+  "measured": {
+    "rows_equal_to_reference": 5000,
+    "seconds": 33.4,
+    "lost_executors": 1,
+    "failed_or_killed_tasks": 2,
+    "repeated_stage_attempts": 0
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "items": "О6.1 О6.4",
+  "claim": "Оновлення N → N+1, повернення на N і знову N+1 під навантаженням без втрат",
+  "finished_at": "2026-12-27T12:38:45+02:00",
+  "seconds": 108.8,
+  "measured": {
+    "requests": 19843,
+    "seconds": 99.7,
+    "technical_errors": 0,
+    "technical_errors_percent": 0.0,
+    "business_refusals": 933,
+    "by_phase": {
+      "версія N": 1031,
+      "N → N+1": 5003,
+      "повернення на N": 3570,
+      "знову N+1": 3651,
+      "шлюзи": 6588
+    },
+    "statuses": {
+      "200": 14884,
+      "201": 4026,
+      "409": 933
+    },
+    "socket_close_code": 1012,
+    "notifications": {
+      "live": 2,
+      "from_the_feed": 2,
+      "gaps": 0
+    }
+  }
+}

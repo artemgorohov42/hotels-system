@@ -1,0 +1,15 @@
+{
+  "items": "О5.1-О5.3",
+  "claim": "Обидва шлюзи доставляють сповіщення, пропущене після аварії дочитується зі стрічки",
+  "finished_at": "2026-12-27T12:36:09+02:00",
+  "seconds": 6.7,
+  "measured": {
+    "live_before_the_crash": 3,
+    "read_from_the_feed": 3,
+    "gaps": 0,
+    "repeats": 0,
+    "used_ticket": 403,
+    "foreign_origin": 403,
+    "close_code_after_logout": 1008
+  }
+}

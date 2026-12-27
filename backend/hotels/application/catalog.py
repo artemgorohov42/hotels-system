@@ -9,6 +9,7 @@ from ..infrastructure import db
 from ..infrastructure.db import Connection
 from ..infrastructure.repositories import bookings
 from ..infrastructure.repositories import catalog as repository
+from . import packages
 from .notifications import notify
 
 MAX_RANGE_DAYS = 366
@@ -23,7 +24,8 @@ async def require_room_type(conn: Connection, room_type_id: str) -> dict[str, An
 
 async def list_hotels() -> list[dict[str, Any]]:
     async with db.connection() as conn:
-        return await repository.list_hotels(conn)
+        by_hotel = await packages.list_by_hotel(conn)
+        return [{**hotel, "packages": by_hotel[hotel["id"]]} for hotel in await repository.list_hotels(conn)]
 
 
 async def get_availability(room_type_id: str, first: date, last: date) -> dict[str, Any]:

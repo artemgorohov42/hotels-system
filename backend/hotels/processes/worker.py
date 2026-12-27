@@ -34,31 +34,37 @@ class EventHandler:
         event = json.loads(record.value)
         event_id, payload = UUID(event["id"]), event["payload"]
         if event["type"] == "prepayment.requested":
-            await self._charge(event_id, payload)
+            await self._charge(event_id, prepayments.PrepaymentRequest.from_payload(payload))
         elif event["type"] == "room.ready":
             await room_ready.handle(event_id, payload)
 
-    async def _charge(self, event_id: UUID, payload: dict) -> None:
+    async def _charge(self, event_id: UUID, request: prepayments.PrepaymentRequest) -> None:
         """The gateway is called outside of transactions; the key is the operation id in every attempt."""
-        operation_id = UUID(payload["operation_id"])
+        operation_id = request.operation_id
         await prepayments.mark_running(operation_id)
-        result = await self._charge_with_retries(operation_id, payload)
+        result = await self._charge_with_retries(request)
         fault("after_external_before_commit")
         applied = await prepayments.apply_result(event_id, operation_id, result)
         log("prepayment.finished", operation_id=operation_id, accepted=result.accepted, applied=applied)
 
-    async def _charge_with_retries(self, operation_id: UUID, payload: dict) -> payment_gateway.ChargeResult:
+    async def _charge_with_retries(
+        self, request: prepayments.PrepaymentRequest
+    ) -> payment_gateway.ChargeResult:
         """Unavailability is temporary, so it is retried until there is a final answer."""
         attempt = 0
         while True:
             try:
                 return await payment_gateway.charge(
-                    self._http, str(operation_id), payload["amount_minor"], payload["currency"]
+                    self._http,
+                    str(request.operation_id),
+                    request.amount_minor,
+                    request.currency,
+                    request.description,
                 )
             except payment_gateway.GatewayUnavailable as exc:
                 attempt += 1
                 pause = min(MAX_BACKOFF_S, 2**attempt * 0.5) * random.uniform(0.5, 1)
-                log("prepayment.retry", operation_id=operation_id, attempt=attempt, error=str(exc))
+                log("prepayment.retry", operation_id=request.operation_id, attempt=attempt, error=str(exc))
                 await sleep_or_stop(self._stop, pause)
                 if self._stop.is_set():
                     raise Interrupted from exc

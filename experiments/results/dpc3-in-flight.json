@@ -1,0 +1,18 @@
+{
+  "items": "О3.2",
+  "claim": "IN_FLIGHT_LIMIT обмежує незавершені задачі Ray, решта чекає в черзі",
+  "finished_at": "2026-12-27T12:27:08+02:00",
+  "seconds": 38.0,
+  "measured": {
+    "limit 2": {
+      "max_unfinished": 2,
+      "seconds": 9.3,
+      "per_s": 3.2
+    },
+    "limit 8": {
+      "max_unfinished": 8,
+      "seconds": 4.0,
+      "per_s": 7.6
+    }
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "client_version": "1.0",
+  "steps": [
+    {
+      "name": "me",
+      "method": "GET",
+      "path": "/v1/me",
+      "status": 200,
+      "fields": [
+        "id",
+        "name",
+        "role"
+      ]
+    },
+    {
+      "name": "hotels",
+      "method": "GET",
+      "path": "/v1/hotels",
+      "status": 200,
+      "fields": [
+        "items.0.id",
+        "items.0.name",
+        "items.0.currency",
+        "items.0.room_types.0.id",
+        "items.0.room_types.0.name"
+      ]
+    },
+    {
+      "name": "availability",
+      "method": "GET",
+      "path": "/v1/room-types/kyiv-standard/availability?from=2028-04-10&to=2028-04-12",
+      "status": 200,
+      "fields": [
+        "currency",
+        "nights.0.night",
+        "nights.0.available",
+        "nights.0.price_minor",
+        "nights.0.closed"
+      ]
+    },
+    {
+      "name": "book",
+      "method": "POST",
+      "path": "/v1/bookings",
+      "body": {
+        "room_type_id": "kyiv-standard",
+        "check_in": "2028-04-10",
+        "nights": 2,
+        "guest_name": "Гість версії 1"
+      },
+      "idempotent": true,
+      "status": 201,
+      "save": "booking",
+      "fields": [
+        "id",
+        "room_type_id",
+        "check_in",
+        "nights",
+        "guest_name",
+        "total_minor",
+        "prepayment_minor",
+        "currency",
+        "status",
+        "version",
+        "created_at",
+        "expires_at"
+      ]
+    },
+    {
+      "name": "repeat",
+      "method": "POST",
+      "path": "/v1/bookings",
+      "body": {
+        "room_type_id": "kyiv-standard",
+        "check_in": "2028-04-10",
+        "nights": 2,
+        "guest_name": "Гість версії 1"
+      },
+      "same_key_as": "book",
+      "status": 201,
+      "same_id_as": "booking",
+      "fields": [
+        "id",
+        "room_type_id",
+        "check_in",
+        "nights",
+        "guest_name",
+        "total_minor",
+        "prepayment_minor",
+        "currency",
+        "status",
+        "version",
+        "created_at",
+        "expires_at"
+      ]
+    },
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/v1/bookings?limit=50",
+      "status": 200,
+      "fields": [
+        "items.0.id",
+        "items.0.status",
+        "next_cursor"
+      ]
+    },
+    {
+      "name": "read",
+      "method": "GET",
+      "path": "/v1/bookings/{booking}",
+      "status": 200,
+      "fields": [
+        "id",
+        "room_type_id",
+        "check_in",
+        "nights",
+        "guest_name",
+        "total_minor",
+        "prepayment_minor",
+        "currency",
+        "status",
+        "version",
+        "created_at",
+        "expires_at"
+      ]
+    },
+    {
+      "name": "rename",
+      "method": "PATCH",
+      "path": "/v1/bookings/{booking}",
+      "body": {
+        "guest_name": "Нове ім'я"
+      },
+      "status": 200,
+      "fields": [
+        "guest_name"
+      ]
+    },
+    {
+      "name": "cancel",
+      "method": "POST",
+      "path": "/v1/bookings/{booking}/cancel",
+      "status": 200,
+      "fields": [
+        "status"
+      ]
+    },
+    {
+      "name": "feed",
+      "method": "GET",
+      "path": "/v1/me/notifications?after=0&limit=50",
+      "status": 200,
+      "fields": [
+        "items"
+      ]
+    }
+  ]
+}

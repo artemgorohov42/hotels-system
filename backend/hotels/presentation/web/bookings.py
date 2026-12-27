@@ -25,7 +25,7 @@ def _to_response(reply: Reply, **headers: str) -> JSONResponse:
 async def create_booking(body: BookingCreate, user: CurrentUserDep, key: IdempotencyKeyDep) -> Response:
     async def action(conn: Connection) -> Reply:
         booking = await bookings.hold(
-            conn, user.id, body.room_type_id, Stay(body.check_in, body.nights), body.guest_name
+            conn, user.id, body.room_type_id, Stay(body.check_in, body.nights), body.guest_name, body.packages
         )
         view = BookingOut.model_validate(booking)
         return Reply(201, view.model_dump(mode="json"), f"/v1/bookings/{view.id}")

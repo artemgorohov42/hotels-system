@@ -126,6 +126,7 @@ services:
     profiles: [tests]
     volumes:
       - ./contracts:/contracts:ro
+      - ./experiments:/srv/experiments:ro
       - ./analytics/jobs:/srv/jobs:ro
 
   spark-history:

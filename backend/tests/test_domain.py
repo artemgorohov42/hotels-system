@@ -6,6 +6,7 @@ from hotels.domain import occupancy
 from hotels.domain.booking import BookingStatus, ensure_payable, ensure_transition
 from hotels.domain.errors import Conflict, InvalidRequest
 from hotels.domain.occupancy_report import Booking, compute_report
+from hotels.domain.service_package import ServicePackage, order_packages
 from hotels.domain.stay import NightOffer, Stay, ensure_not_past, quote_stay
 from hotels.domain.stay_panel import StayEvent, count_check_ins
 
@@ -69,6 +70,11 @@ class TestBooking:
         ensure_payable("held", START, START - timedelta(microseconds=1))
         with pytest.raises(Conflict):
             ensure_payable("held", START, START)
+
+
+def test_package_is_ordered_per_night_or_once() -> None:
+    breakfast, transfer = ServicePackage("b", "B", 100, True), ServicePackage("t", "T", 700, False)
+    assert [line.quantity for line in order_packages([breakfast, transfer], nights=3)] == [3, 1]
 
 
 class TestOccupancyModel:

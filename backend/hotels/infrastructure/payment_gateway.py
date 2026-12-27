@@ -18,11 +18,13 @@ class GatewayUnavailable(Exception):
     """No final answer: the charge may or may not have happened, repeat with the same key."""
 
 
-async def charge(client: httpx.AsyncClient, key: str, amount_minor: int, currency: str) -> ChargeResult:
+async def charge(
+    client: httpx.AsyncClient, key: str, amount_minor: int, currency: str, description: str
+) -> ChargeResult:
     try:
         response = await client.post(
             f"{settings.payment_url}/charge",
-            json={"amount_minor": amount_minor, "currency": currency},
+            json={"amount_minor": amount_minor, "currency": currency, "description": description},
             headers={"Idempotency-Key": key},
             timeout=settings.payment_timeout_s,
         )

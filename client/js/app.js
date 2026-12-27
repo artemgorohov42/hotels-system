@@ -91,6 +91,12 @@ function refreshSoon() {
     }, 500);
 }
 
+function services({packages = [], packages_total_minor, currency}) {
+    if (packages.length === 0) return "";
+    const names = packages.map(({name, quantity}) => `${name} ×${quantity}`).join(", ");
+    return ` + ${money(packages_total_minor, currency)} (${names})`;
+}
+
 function bookingRow(item) {
     const name = roomTypes.get(item.room_type_id)?.label ?? item.room_type_id;
     const actions = el("span", {className: "actions"});
@@ -109,7 +115,7 @@ function bookingRow(item) {
     }
     const info = el("span", {},
         el("strong", {text: `${name}, ${item.check_in}, ночей: ${item.nights}`}), el("br"),
-        el("small", {text: `${item.guest_name ?? "без імені"} · ${money(item.total_minor, item.currency)} · `}),
+        el("small", {text: `${item.guest_name ?? "без імені"} · ${money(item.total_minor, item.currency)}${services(item)} · `}),
         el("small", {text: STATUS[item.status] ?? item.status, className: item.status}));
     info.title = item.id;
     return el("li", {}, info, actions);
@@ -145,16 +151,33 @@ async function showNights() {
     );
 }
 
-onSubmit("booking", async (fields) => {
+/** An older server does not send `packages`: the page then works without them. */
+function showPackages() {
+    const {hotel} = roomTypes.get(new FormData($("booking")).get("room_type_id"));
+    const boxes = (hotel.packages ?? []).map(({id, name, price_minor, per_night}) => {
+        const box = el("input");
+        Object.assign(box, {type: "checkbox", name: "packages", value: id});
+        const text = ` ${name}, ${money(price_minor, hotel.currency)}${per_night ? " за ніч" : ""}`;
+        return el("label", {}, box, text);
+    });
+    $("packages").replaceChildren(el("legend", {text: "Послуги"}), ...boxes);
+    $("packages").hidden = boxes.length === 0;
+}
+
+onSubmit("booking", async (fields, form) => {
     const body = {room_type_id: fields.room_type_id, check_in: fields.check_in, nights: Number(fields.nights)};
     if (fields.guest_name.trim()) body.guest_name = fields.guest_name;
+    const packages = new FormData(form).getAll("packages");
+    if (packages.length) body.packages = packages;
     const created = await api.book(body, onRetry);
-    show(`Заброньовано на ${money(created.total_minor, created.currency)}. ` +
+    const total = created.total_minor + (created.packages_total_minor ?? 0);
+    show(`Заброньовано на ${money(total, created.currency)}. ` +
         `Передоплата ${money(created.prepayment_minor, created.currency)} – до ${time(created.expires_at)}`);
     await Promise.all([refreshBookings(), showNights()]);
 });
-$("booking").addEventListener("change", () => {
-    showNights().catch(showError);
+$("booking").addEventListener("change", ({target}) => {
+    if (target.name === "room_type_id") showPackages();
+    if (target.name !== "packages") showNights().catch(showError);
 });
 
 onSubmit("closing", async ({id, ...body}) => {
@@ -186,6 +209,7 @@ async function enter() {
         select.replaceChildren(...[...roomTypes].map(([id, {label}]) => new Option(label, id)));
     }
     $("user").textContent = `${user.name}${user.role === "staff" ? " (адміністратор)" : ""}`;
+    showPackages();
     $("login").hidden = true;
     $("account").hidden = $("app").hidden = false;
     await refreshBookings();

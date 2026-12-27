@@ -1,5 +1,6 @@
 """Bookings of the site: hold, list, rename the guest, cancel, expire."""
 
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
@@ -12,6 +13,7 @@ from ..infrastructure import db
 from ..infrastructure.db import Connection
 from ..infrastructure.repositories import allocation, operations, outbox
 from ..infrastructure.repositories import bookings as repository
+from . import packages
 from .catalog import require_room_type
 from .notifications import notify
 from .reservation import return_nights, take_nights
@@ -33,6 +35,7 @@ async def hold(
     room_type_id: str,
     stay: Stay,
     guest_name: str | None,
+    package_ids: Sequence[str] = (),
 ) -> Booking:
     """The main operation of the site: the room waits for a prepayment."""
     return await create(
@@ -44,6 +47,7 @@ async def hold(
         status=BookingStatus.HELD,
         expires_at=datetime.now(UTC) + timedelta(minutes=settings.hold_minutes),
         guest_name=guest_name,
+        package_ids=package_ids,
     )
 
 
@@ -57,6 +61,7 @@ async def create(
     status: BookingStatus,
     expires_at: datetime | None = None,
     guest_name: str | None = None,
+    package_ids: Sequence[str] = (),
 ) -> Booking:
     """The rules of a sale, the same for both channels.
 
@@ -65,6 +70,7 @@ async def create(
     room_type = await require_room_type(conn, room_type_id)
     ensure_not_past(stay, room_type["tz"], datetime.now(UTC))
 
+    ordered = await packages.order(conn, room_type["hotel_id"], package_ids, stay.nights)
     quote = await take_nights(conn, room_type_id, stay, sandbox=room_type["sandbox"])
     booking = await repository.insert(
         conn,
@@ -78,6 +84,7 @@ async def create(
         status=status,
         expires_at=expires_at,
         guest_name=guest_name,
+        packages=ordered,
     )
     await add_booking_event(conn, "booking.created", booking)
     return booking

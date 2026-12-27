@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Готелі – сайт бронювання
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Помилки – Problem Details (RFC 9457, `application/problem+json`), вид помилки визначає `type`.
     Ідентифікатори – рядки. Гроші – ціле число мінімальних одиниць валюти готелю. Час – RFC 3339
@@ -143,7 +143,7 @@ paths:
     get:
       tags: [catalog]
       operationId: getAvailability
-      summary: Залишок і ціна за ночами [from, to), до 62 ночей
+      summary: Залишок і ціна за ночами [from, to), до 366 ночей
       parameters:
         - { name: from, in: query, required: true, schema: { type: string, format: date }, example: "2028-02-27" }
         - { name: to, in: query, required: true, schema: { type: string, format: date }, example: "2028-03-02" }
@@ -256,6 +256,13 @@ paths:
               normal:
                 summary: Вільних номерів достатньо
                 value: { room_type_id: kyiv-standard, check_in: "2028-02-28", nights: 3, guest_name: Олена Коваль }
+              with-packages:
+                summary: Сніданок на кожну ніч і трансфер
+                value:
+                  room_type_id: kyiv-standard
+                  check_in: "2028-02-28"
+                  nights: 3
+                  packages: [kyiv-breakfast, kyiv-transfer]
               scarce:
                 summary: Єдиний номер типу – для гонки
                 value: { room_type_id: kyiv-suite, check_in: "2028-02-28", nights: 2 }
@@ -477,7 +484,7 @@ components:
     GuestName: { type: string, minLength: 1, maxLength: 100 }
     Hotel:
       type: object
-      required: [id, name, tz, currency, room_types]
+      required: [id, name, tz, currency, room_types, packages]
       properties:
         id: { type: string }
         name: { type: string }
@@ -492,6 +499,17 @@ components:
               id: { type: string }
               name: { type: string }
               rooms: { type: integer }
+        packages:
+          type: array
+          description: Пакети послуг, з версії 1.1. Порожній, доки їх не ввімкнено
+          items:
+            type: object
+            required: [id, name, price_minor, per_night]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              price_minor: { type: integer }
+              per_night: { type: boolean, description: Ціна за кожну ніч або один раз }
     BookingCreate:
       type: object
       additionalProperties: false
@@ -501,6 +519,11 @@ components:
         check_in: { type: string, format: date }
         nights: { type: integer, minimum: 1, maximum: 30 }
         guest_name: { oneOf: [{ $ref: "#/components/schemas/GuestName" }, { type: "null" }] }
+        packages:
+          type: array
+          description: Ідентифікатори пакетів готелю, з версії 1.1. Без поля – без послуг
+          maxItems: 10
+          items: { type: string }
     Booking:
       type: object
       required:
@@ -516,6 +539,8 @@ components:
         - version
         - created_at
         - expires_at
+        - packages
+        - packages_total_minor
       properties:
         id: { type: string, format: uuid }
         room_type_id: { type: string }
@@ -529,6 +554,17 @@ components:
         version: { type: integer }
         created_at: { type: string, format: date-time }
         expires_at: { type: [string, "null"], format: date-time }
+        packages:
+          type: array
+          items:
+            type: object
+            required: [id, name, price_minor, quantity]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              price_minor: { type: integer, description: Ціна на час бронювання }
+              quantity: { type: integer }
+        packages_total_minor: { type: integer, description: "Вартість послуг, не входить у `total_minor`" }
     Operation:
       type: object
       required: [id, kind, booking_id, amount_minor, currency, status, version, result, created_at, updated_at]

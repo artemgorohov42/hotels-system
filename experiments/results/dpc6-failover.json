@@ -1,0 +1,20 @@
+{
+  "items": "О6.1",
+  "claim": "Власник гине: інший екземпляр отримує роль після завершення оренди (TTL 5 с)",
+  "finished_at": "2026-12-27T12:51:43+02:00",
+  "seconds": 24.5,
+  "measured": {
+    "lease_ttl_s": 5,
+    "kill_new_owner_s": {
+      "median": 4.501,
+      "min": 3.688,
+      "max": 4.502
+    },
+    "kill_first_assignment_s": {
+      "median": 6.476,
+      "min": 5.585,
+      "max": 6.922
+    },
+    "clean_stop_new_owner_s": 0.03
+  }
+}

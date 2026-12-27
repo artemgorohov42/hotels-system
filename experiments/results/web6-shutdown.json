@@ -1,0 +1,13 @@
+{
+  "items": "О6.3",
+  "claim": "Після SIGTERM розпочатий запит завершується, нові приймає інший екземпляр",
+  "finished_at": "2026-12-27T12:36:56+02:00",
+  "seconds": 9.5,
+  "measured": {
+    "ready_503_after_s": 0.4,
+    "socket_closed_after_s": 3.5,
+    "started_request": 201,
+    "started_request_finished_after_s": 4.1,
+    "stopped_after_s": 5.5
+  }
+}

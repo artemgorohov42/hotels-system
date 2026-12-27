@@ -1,0 +1,18 @@
+{
+  "items": "О1.4 О1.5 О1.6",
+  "claim": "Кожна помилка має свій код, список без пропусків, журнал без секретів",
+  "finished_at": "2026-12-27T12:35:10+02:00",
+  "seconds": 21.5,
+  "measured": {
+    "answers": {
+      "created": 201,
+      "broken json": 400,
+      "wrong field": 422,
+      "unknown type": 404,
+      "not on sale": 409,
+      "broken cursor": 400
+    },
+    "pages": 951,
+    "log_lines": 978
+  }
+}

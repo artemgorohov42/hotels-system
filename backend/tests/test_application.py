@@ -1,6 +1,9 @@
 """Use-case logic that does not need the database."""
 
 import asyncio
+import json
+from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
@@ -9,6 +12,7 @@ from hotels.application.channel_queue import AdmissionQueue, QueueIsFull, Worker
 from hotels.application.channel_timing import percentiles
 from hotels.application.idempotency import fingerprint
 from hotels.application.integration import IntegrationTask, split
+from hotels.application.prepayments import PrepaymentRequest
 from hotels.presentation.web import cursor
 from hotels.presentation.web.schemas import BookingCreate
 
@@ -90,3 +94,15 @@ def test_damaged_cursor_is_refused(damaged: str) -> None:
     with pytest.raises(cursor.Problem) as problem:
         cursor.decode(damaged)
     assert problem.value.status == 400
+
+
+def test_event_of_version_1_is_still_read() -> None:
+    event = json.loads(Path("/contracts/compat/prepayment-requested-v1.json").read_text(encoding="utf-8"))
+    assert event["schema_version"] == 1
+    request = PrepaymentRequest.from_payload(event["payload"])
+    assert (request.packages, request.description) == ((), "Передоплата бронювання")
+
+
+def test_event_of_version_2_carries_the_packages() -> None:
+    payload = {"operation_id": str(uuid4()), "amount_minor": 1, "currency": "UAH", "packages": ["Сніданок"]}
+    assert PrepaymentRequest.from_payload(payload).description == "Передоплата бронювання, Сніданок"

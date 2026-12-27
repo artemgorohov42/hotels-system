@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, computed_field
 
 GuestName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
@@ -38,12 +38,20 @@ class RoomTypeOut(BaseModel):
     rooms: int
 
 
+class PackageOut(BaseModel):
+    id: str
+    name: str
+    price_minor: int
+    per_night: bool
+
+
 class HotelOut(BaseModel):
     id: str
     name: str
     tz: str
     currency: str
     room_types: list[RoomTypeOut]
+    packages: list[PackageOut]
 
 
 class HotelsOut(BaseModel):
@@ -80,10 +88,18 @@ class BookingCreate(RequestBody):
     check_in: date
     nights: int = Field(ge=1, le=30, strict=True)
     guest_name: GuestName | None = None
+    packages: list[str] = Field(default=[], max_length=10)
 
 
 class BookingUpdate(RequestBody):
     guest_name: GuestName
+
+
+class PackageLineOut(BaseModel):
+    id: str
+    name: str
+    price_minor: int
+    quantity: int
 
 
 class BookingOut(BaseModel):
@@ -99,6 +115,13 @@ class BookingOut(BaseModel):
     version: int
     created_at: datetime
     expires_at: datetime | None
+    packages: list[PackageLineOut]
+
+    @computed_field
+    @property
+    def packages_total_minor(self) -> int:
+        """Paid at the hotel, therefore apart from `total_minor` that version N clients read."""
+        return sum(line.price_minor * line.quantity for line in self.packages)
 
 
 class BookingPage(BaseModel):

@@ -1,0 +1,58 @@
+{
+  "items": "О2.3",
+  "claim": "Чотири процеси прискорюють утричі, далі ефективність падає; їх запуск помітний лише на малій",
+  "finished_at": "2026-12-27T12:26:24+02:00",
+  "seconds": 42.3,
+  "measured": {
+    "n": 20000000,
+    "runs": 5,
+    "wall_s": {
+      "1": {
+        "median": 3.377,
+        "min": 3.209,
+        "max": 3.559,
+        "speedup": 1.0,
+        "efficiency": 1.0
+      },
+      "2": {
+        "median": 1.753,
+        "min": 1.687,
+        "max": 1.876,
+        "speedup": 1.93,
+        "efficiency": 0.96
+      },
+      "4": {
+        "median": 1.052,
+        "min": 0.981,
+        "max": 1.091,
+        "speedup": 3.21,
+        "efficiency": 0.8
+      },
+      "8": {
+        "median": 0.846,
+        "min": 0.687,
+        "max": 0.85,
+        "speedup": 3.99,
+        "efficiency": 0.5
+      }
+    },
+    "small_task_n_20000_wall_s": {
+      "spawn": {
+        "median": 0.09,
+        "min": 0.066,
+        "max": 0.143
+      },
+      "forkserver": {
+        "median": 0.034,
+        "min": 0.023,
+        "max": 0.036
+      }
+    },
+    "profile_share": {
+      "occupied_rooms": 0.492,
+      "_terms.<locals>.<genexpr>": 0.397,
+      "local_sum": 0.111,
+      "_PollLikeSelector.select": 0.001
+    }
+  }
+}

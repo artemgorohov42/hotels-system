@@ -1,12 +1,18 @@
+from collections.abc import Sequence
+from dataclasses import asdict
 from datetime import date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
+from psycopg.types.json import Jsonb
+
+from ...domain.service_package import PackageLine
 from ...domain.stay import MAX_NIGHTS, Quote, Stay
 from ..db import Connection
 
 _COLUMNS = """id, source, user_id, room_type_id, check_in, nights, guest_name, total_minor,
-              prepayment_minor, currency, status, version, created_at, expires_at"""
+              prepayment_minor, currency, status, version, created_at, expires_at,
+              coalesce(packages, '[]') AS packages"""  # NULL: written by the version without packages
 
 
 async def insert(
@@ -22,17 +28,19 @@ async def insert(
     status: str,
     expires_at: datetime | None,
     guest_name: str | None = None,
+    packages: Sequence[PackageLine] = (),
 ) -> dict[str, Any]:
     cursor = await conn.execute(
         f"""
         INSERT INTO booking (id, source, user_id, room_type_id, check_in, nights, guest_name,
-                             total_minor, prepayment_minor, currency, status, expires_at)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                             total_minor, prepayment_minor, currency, status, expires_at, packages)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING {_COLUMNS}
         """,
         (
             booking_id, source, user_id, room_type_id, stay.check_in, stay.nights, guest_name,
             quote.total_minor, quote.prepayment_minor, currency, status, expires_at,
+            Jsonb([asdict(line) for line in packages]),
         ),
     )  # fmt: skip
     return await cursor.fetchone()

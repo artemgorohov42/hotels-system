@@ -1,0 +1,14 @@
+{
+  "id": "01a2b4c2-3160-76c5-9b89-bf97a4d20717",
+  "type": "prepayment.requested",
+  "schema_version": 1,
+  "entity_id": "01a2b4c2-2fc2-75ed-9f97-f817f4dabf4c",
+  "entity_version": 2,
+  "occurred_at": "2026-12-26T23:49:15.229721+00:00",
+  "payload": {
+    "currency": "UAH",
+    "booking_id": "01a2b4c2-2fc2-75ed-9f97-f817f4dabf4c",
+    "amount_minor": 250000,
+    "operation_id": "01a2b4c2-315f-70b5-88cb-01d6ceeebdaa"
+  }
+}
