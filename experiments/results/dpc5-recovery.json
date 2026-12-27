@@ -1,8 +1,8 @@
 {
   "items": "О5.1 О5.2 О5.4 О5.5",
   "claim": "Потік після kill продовжує з checkpoint, повтори не рахує й збігається з пакетним розрахунком",
-  "finished_at": "2026-12-27T12:51:18+02:00",
-  "seconds": 92.0,
+  "finished_at": "2026-12-27T14:06:50+02:00",
+  "seconds": 81.2,
   "measured": {
     "check_ins_sent": 15181,
     "check_ins_unique": 14486,
@@ -14,6 +14,7 @@
     "windows_after_tick": 96,
     "last_window_before_tick": "2026-06-01T22:00:00Z",
     "last_window_after_tick": "2026-06-01T23:00:00Z",
+    "broken_events_skipped": 4,
     "equal_to_batch": true
   }
 }

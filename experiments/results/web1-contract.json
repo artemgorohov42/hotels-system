@@ -1,8 +1,8 @@
 {
   "items": "О1.4 О1.5 О1.6",
   "claim": "Кожна помилка має свій код, список без пропусків, журнал без секретів",
-  "finished_at": "2026-12-27T12:35:10+02:00",
-  "seconds": 21.5,
+  "finished_at": "2026-12-27T14:08:23+02:00",
+  "seconds": 19.5,
   "measured": {
     "answers": {
       "created": 201,
@@ -12,7 +12,7 @@
       "not on sale": 409,
       "broken cursor": 400
     },
-    "pages": 951,
-    "log_lines": 978
+    "pages": 1992,
+    "log_lines": 2019
   }
 }

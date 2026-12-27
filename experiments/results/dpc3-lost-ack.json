@@ -1,8 +1,8 @@
 {
   "items": "О3.1 О3.3 О3.4",
   "claim": "Виконавець гине після ефекту: Ray повторює задачу, бронювання одне",
-  "finished_at": "2026-12-27T12:51:46+02:00",
-  "seconds": 3.6,
+  "finished_at": "2026-12-27T14:01:34+02:00",
+  "seconds": 5.7,
   "measured": {
     "deliveries_of_the_effect": 2,
     "effects": 1,

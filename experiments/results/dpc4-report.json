@@ -1,19 +1,19 @@
 {
   "items": "О4.1-О4.4",
   "claim": "Звіт дорівнює еталону; AQE skew join ділить гарячу партицію, broadcast обходиться без неї",
-  "finished_at": "2026-12-27T12:49:46+02:00",
-  "seconds": 101.8,
+  "finished_at": "2026-12-27T14:04:57+02:00",
+  "seconds": 86.3,
   "measured": {
     "broadcast": {
       "rows_equal_to_reference": 5000,
-      "seconds": 26.2,
+      "seconds": 24.8,
       "join": "BroadcastHashJoin",
       "shuffle_exchanges": 1,
       "partial_aggregation": true
     },
     "sort-merge": {
       "rows_equal_to_reference": 5000,
-      "seconds": 25.0,
+      "seconds": 19.8,
       "join": "SortMergeJoin",
       "shuffle_exchanges": 2,
       "partial_aggregation": true,
@@ -22,13 +22,13 @@
         "records_max": 330809,
         "records_median": 95388,
         "records_max_to_median": 3.5,
-        "ms_max": 1531,
-        "ms_median": 872
+        "ms_max": 1458,
+        "ms_median": 1024
       }
     },
     "sort-merge + AQE skew join": {
       "rows_equal_to_reference": 5000,
-      "seconds": 22.6,
+      "seconds": 18.2,
       "join": "SortMergeJoin(skew=true)",
       "shuffle_exchanges": 3,
       "partial_aggregation": true,
@@ -37,8 +37,8 @@
         "records_max": 151716,
         "records_median": 70918,
         "records_max_to_median": 2.1,
-        "ms_max": 1428,
-        "ms_median": 244
+        "ms_max": 1092,
+        "ms_median": 232
       }
     }
   }

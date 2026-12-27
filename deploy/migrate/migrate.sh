@@ -10,13 +10,16 @@
 # Applied versions are kept in schema_migrations. Each file runs in ONE transaction together
 # with its row in schema_migrations, so a file is applied completely or not at all.
 # A file named NNN_name.notx.sql runs without the wrapping transaction (for statements that
-# cannot run in one, such as CREATE INDEX CONCURRENTLY); keep such a file to one statement.
+# cannot run in one, such as CREATE INDEX CONCURRENTLY); such a file must be safe to run again.
+# A migration waits for a table lock at most LOCK_TIMEOUT (2s): all queries to the table queue up behind
+# the waiting one. After "canceling statement due to lock timeout" just run it again.
 set -eu
 
 DIR="${MIGRATIONS_DIR:-/migrations}"
 URL="${DATABASE_URL:?set DATABASE_URL}"
 TO=""
 LIST=""
+export PGOPTIONS="-c lock_timeout=${LOCK_TIMEOUT:-2s}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --to) TO="$2"; shift 2 ;;

@@ -252,7 +252,33 @@ def prepayment() -> dict[str, Any]:
         results[name] = {**result, "refused_before": refusals}
     hits = {line["place"] for service in ("publisher", "worker") for line in logs(service, 200, "fault.hit")}
     check(hits == {"publisher_before_send", "after_external_before_commit"}, f"faults {hits}")
-    return results
+    return {**results, "прибирання": _cleanup()}
+
+
+def _cleanup() -> dict[str, Any]:
+    """The worker removes old technical rows; the rows of this experiment and unpublished ones stay."""
+    row = "'old', 'old', 'old', 1, '{}'"
+    sql(f"""
+        INSERT INTO outbox (seq, event_id, topic, message_key, type, entity_id, entity_version, payload,
+                            published_at)
+        OVERRIDING SYSTEM VALUE
+        SELECT -n, gen_random_uuid(), 'cleanup', {row}, now() - interval '2 days'
+        FROM generate_series(1, 20) n
+    """)
+    sql("""
+        INSERT INTO processed_message (handler, event_id, processed_at)
+        SELECT 'cleanup', gen_random_uuid(), now() - interval '31 days' FROM generate_series(1, 20)
+    """)
+    old = """SELECT (SELECT count(*) FROM outbox WHERE topic = 'cleanup')
+                  + (SELECT count(*) FROM processed_message WHERE handler = 'cleanup')"""
+    recent = "> now() - interval '5 minutes'"
+    fresh = f"""SELECT (SELECT count(*) FROM outbox WHERE published_at {recent}),
+                       (SELECT count(*) FROM processed_message WHERE processed_at {recent})"""
+    before = sql(fresh)[0]
+    wait_for(lambda: sql(old) == [["0"]], 30, "the removal of old rows")
+    after = sql(fresh)[0]
+    check(all(int(count) > 0 for count in after), f"recent rows are gone: {before} -> {after}")
+    return {"old_rows_removed": 40, "recent_rows_kept": sum(map(int, after))}
 
 
 # ---------- WebSocket

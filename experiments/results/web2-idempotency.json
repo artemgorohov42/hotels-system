@@ -1,12 +1,12 @@
 {
   "items": "О2.2",
   "claim": "Один ключ – одне бронювання",
-  "finished_at": "2026-12-27T12:35:20+02:00",
-  "seconds": 5.5,
+  "finished_at": "2026-12-27T14:08:28+02:00",
+  "seconds": 1.6,
   "measured": {
     "simultaneous": 10,
-    "created_or_same": 3,
-    "409_in_progress": 7,
+    "created_or_same": 4,
+    "409_in_progress": 6,
     "bookings": 1,
     "expired_key_deleted": true
   }

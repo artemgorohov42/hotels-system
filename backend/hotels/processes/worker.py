@@ -96,7 +96,7 @@ async def _work(stop: asyncio.Event) -> None:
     async def maintain() -> None:
         while not stop.is_set() and await bookings.expire_next_hold():
             pass
-        await cleanup.delete_expired_rows()
+        await cleanup.delete_old_rows()
         await sleep_or_stop(stop, MAINTENANCE_PAUSE_S)
 
     async with httpx.AsyncClient() as http, asyncio.TaskGroup() as tasks:

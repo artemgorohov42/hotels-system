@@ -263,7 +263,7 @@ def rolling_update() -> dict[str, Any]:
     }
 
 
-@experiment("web6-rollback-boundary", "О6.1", "Повернутися на N можна до міграції 009, після неї – ні")
+@experiment("web6-rollback-boundary", "О6.1", "Повернутися на N можна до міграції 011, після неї – ні")
 def rollback_boundary() -> dict[str, Any]:
     """In a separate database: the contract migration cannot be taken back."""
     ensure_v1_image()
@@ -276,7 +276,7 @@ def rollback_boundary() -> dict[str, Any]:
         compose("run", "--rm", "--no-deps", "-e", f"MIGRATE_TO={to}", "-e", f"DATABASE_URL={url}", "migrate")
 
     try:
-        migrate("008")
+        migrate("010")
         subprocess.run(
             ["docker", "run", "-d", "--rm", "--name", name, "--network", "hotels_default",
              "-p", "127.0.0.1:8003:8000", "-p", "[::1]:8003:8000",
@@ -287,14 +287,14 @@ def rollback_boundary() -> dict[str, Any]:
         guest = Guest(base=base)
         stay = {"room_type_id": "kyiv-standard", "check_in": "2028-05-01", "nights": 1}
         before = guest.book(stay).status
-        migrate("009")
+        migrate("011")
         after, reading = guest.book(stay).status, guest("GET", "/v1/bookings").status
     finally:
         subprocess.run(["docker", "rm", "-f", name], capture_output=True)
         sql("DROP DATABASE IF EXISTS boundary WITH (FORCE)")
     check((before, after, reading) == (201, 500, 200), f"{before}, {after}, {reading}")
     return {
-        "версія N після 008": before,
-        "версія N після 009, запис": after,
-        "версія N після 009, читання": reading,
+        "версія N після 010": before,
+        "версія N після 011, запис": after,
+        "версія N після 011, читання": reading,
     }

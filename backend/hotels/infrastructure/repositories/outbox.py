@@ -1,5 +1,6 @@
 """Transactional outbox: an event is stored by the transaction that changes the state."""
 
+from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -58,3 +59,18 @@ async def lock_unpublished(conn: Connection, limit: int) -> list[dict[str, Any]]
 
 async def mark_published(conn: Connection, seqs: list[int]) -> None:
     await conn.execute("UPDATE outbox SET published_at = now() WHERE seq = ANY(%s)", (seqs,))
+
+
+async def delete_published(conn: Connection, older_than: timedelta, limit: int) -> int:
+    """Looks only at the `limit` oldest rows, so it costs the same when there is nothing to delete.
+
+    With IN instead of the array the planner reads the whole table.
+    """
+    cursor = await conn.execute(
+        """
+        DELETE FROM outbox
+        WHERE seq = ANY (ARRAY(SELECT seq FROM outbox ORDER BY seq LIMIT %s)) AND published_at < now() - %s
+        """,
+        (limit, older_than),
+    )
+    return cursor.rowcount

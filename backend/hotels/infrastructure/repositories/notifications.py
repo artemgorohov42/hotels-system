@@ -1,5 +1,6 @@
 """The feed of a user and the marks "handler, event"."""
 
+from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
@@ -15,6 +16,19 @@ async def mark_processed(conn: Connection, handler: str, event_id: UUID) -> bool
         (handler, event_id),
     )
     return cursor.rowcount == 1
+
+
+async def delete_old_marks(conn: Connection, older_than: timedelta, limit: int) -> int:
+    cursor = await conn.execute(
+        """
+        DELETE FROM processed_message WHERE (handler, event_id) IN (
+          SELECT handler, event_id FROM processed_message
+          WHERE processed_at < now() - %s ORDER BY processed_at LIMIT %s
+        )
+        """,
+        (older_than, limit),
+    )
+    return cursor.rowcount
 
 
 async def append(

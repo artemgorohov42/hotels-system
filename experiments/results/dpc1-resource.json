@@ -1,17 +1,17 @@
 {
   "items": "О1.4",
   "claim": "Без блокування рядка бронювань більше, ніж номерів; із блокуванням – ні",
-  "finished_at": "2026-12-27T12:25:34+02:00",
-  "seconds": 32.6,
+  "finished_at": "2026-12-27T14:00:48+02:00",
+  "seconds": 27.4,
   "measured": {
     "off": {
       "rooms": 5,
-      "booked": 10,
+      "booked": 17,
       "available": 0,
       "invariant_ok": false,
       "states": {
-        "done": 10,
-        "rejected": 10
+        "done": 17,
+        "rejected": 3
       }
     },
     "on": {

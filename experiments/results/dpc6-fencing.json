@@ -1,15 +1,15 @@
 {
   "items": "О6.2 О6.3",
   "claim": "Запис старого власника після паузи відхиляє ресурс; без перевірки в номері двоє гостей",
-  "finished_at": "2026-12-27T12:28:34+02:00",
-  "seconds": 60.3,
+  "finished_at": "2026-12-27T14:03:31+02:00",
+  "seconds": 57.3,
   "measured": {
     "fencing off": {
       "generations": [
-        28,
-        30
+        60,
+        62
       ],
-      "paused_s": 14.9,
+      "paused_s": 15.0,
       "late_write_accepted": true,
       "reason": null,
       "rooms": {
@@ -22,10 +22,10 @@
     },
     "fencing on": {
       "generations": [
-        30,
-        32
+        62,
+        64
       ],
-      "paused_s": 15.1,
+      "paused_s": 15.3,
       "late_write_accepted": false,
       "reason": "stale-generation",
       "rooms": {

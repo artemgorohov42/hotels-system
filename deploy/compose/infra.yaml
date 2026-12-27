@@ -19,8 +19,8 @@ services:
     command: ["sh", "-c", "sh /migrate/migrate.sh $${MIGRATE_TO:+--to $$MIGRATE_TO}"]
     environment:
       DATABASE_URL: postgresql://app:app@postgres:5432/app
-      # "Expand" only; 009 and 010 make the return to version N impossible and are run on purpose.
-      MIGRATE_TO: ${MIGRATE_TO:-008}
+      # "Expand" only; 011 and 012 make the return to version N impossible and are run on purpose.
+      MIGRATE_TO: ${MIGRATE_TO:-010}
     volumes:
       - ./deploy/migrate:/migrate:ro
       - ./migrations:/migrations:ro

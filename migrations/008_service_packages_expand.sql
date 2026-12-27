@@ -12,7 +12,6 @@ CREATE INDEX service_package_hotel ON service_package (hotel_id);
 -- Ordered packages with the prices of that moment: [{"id", "name", "price_minor", "quantity"}].
 -- NULL: the row was written by version N, the backfill turns it into [] "without packages".
 ALTER TABLE booking ADD COLUMN packages jsonb;
-CREATE INDEX booking_without_packages ON booking (id) WHERE packages IS NULL;
 
 -- New behaviour is switched on when no process of version N is left.
 CREATE TABLE feature_flag (
