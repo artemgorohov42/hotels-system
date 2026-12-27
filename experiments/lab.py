@@ -251,6 +251,9 @@ def free_stay(room_type: str, nights: int = 1) -> dict[str, Any]:
                AND n.available = t.rooms AND n.night >= s.night AND n.night < s.night + {nights}) = {nights}
           AND NOT EXISTS (SELECT 1 FROM booking b WHERE b.room_type_id = t.id
                AND b.check_in < s.night + {nights} AND b.check_in + b.nights > s.night)
+          -- an overbooked guest of another type may live in a room of this one
+          AND NOT EXISTS (SELECT 1 FROM room_assignment a JOIN room r ON r.id = a.room_id
+               WHERE r.room_type_id = t.id AND a.stay && daterange(s.night, s.night + {nights}))
         ORDER BY random() LIMIT 1
         """
     )
