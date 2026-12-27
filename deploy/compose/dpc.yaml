@@ -45,7 +45,7 @@ services:
     <<: *dpc
     command: ["python", "-m", "hotels", "dpc_api"]
     environment: { <<: *env, INSTANCE: api }
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000", "[::1]:8000:8000"]
     volumes: ["data:/data", "faults:/faults", "./tools/generator:/generator:ro"]
     cap_add: [SYS_PTRACE] # py-spy, lab 2
     depends_on:
@@ -62,7 +62,7 @@ services:
       ray start --head --port=6379 --ray-client-server-port=10001 --dashboard-host=0.0.0.0
       --num-cpus=0 --object-store-memory=100000000 --block
     environment: { <<: *env, INSTANCE: ray-head }
-    ports: ["8265:8265"]
+    ports: ["127.0.0.1:8265:8265", "[::1]:8265:8265"]
     shm_size: 256m
 
   ray-worker:
@@ -75,7 +75,7 @@ services:
   spark-master:
     <<: *spark
     command: spark-class org.apache.spark.deploy.master.Master --host spark-master
-    ports: ["8280:8080"]
+    ports: ["127.0.0.1:8280:8080", "[::1]:8280:8080"]
 
   spark-worker-1: &spark-worker
     <<: *spark
@@ -88,7 +88,7 @@ services:
   spark-runner:
     <<: *spark
     command: ["python", "/runner/runner.py"]
-    ports: ["4040:4040"]
+    ports: ["127.0.0.1:4040:4040", "[::1]:4040:4040"]
     depends_on: [spark-master]
 
   # The stream has its own small driver: a long query must not hold the cores of the reports.
@@ -102,7 +102,7 @@ services:
       PANEL: main
       CHECKPOINT: /data/checkpoints/main
       WATERMARK_MINUTES: ${WATERMARK_MINUTES:-20}
-    ports: ["4041:4041"]
+    ports: ["127.0.0.1:4041:4041", "[::1]:4041:4041"]
     depends_on:
       kafka-init: { condition: service_completed_successfully }
       migrate: { condition: service_completed_successfully }
@@ -133,7 +133,7 @@ services:
     <<: *spark
     profiles: [history]
     command: spark-class org.apache.spark.deploy.history.HistoryServer
-    ports: ["18080:18080"]
+    ports: ["127.0.0.1:18080:18080", "[::1]:18080:18080"]
 
 volumes:
   data:

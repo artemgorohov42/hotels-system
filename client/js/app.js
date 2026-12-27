@@ -14,6 +14,8 @@ const NOTIFICATION = {
         `Категорію закрито: ${reason}.` + (alternative ? ` Можемо запропонувати «${alternative.name}»` : ""),
 };
 
+const NOTICE = "notice"; // a message for the page after leave()
+
 let channel = null;
 let roomTypes = new Map();
 
@@ -223,12 +225,14 @@ async function enter() {
     channel.run();
 }
 
+/** The page is loaded anew: nothing of this user, late answers included, is left for the next one. */
 function leave(text = "") {
     channel?.stop();
     session.close();
-    $("login").hidden = false;
     $("account").hidden = $("app").hidden = true;
-    show(text, Boolean(text));
+    for (const form of document.forms) form.reset(); // some browsers restore fields after a reload
+    if (text) sessionStorage.setItem(NOTICE, text);
+    location.reload();
 }
 
 onSubmit("login", async ({login, password}, form) => {
@@ -239,8 +243,11 @@ onSubmit("login", async ({login, password}, form) => {
 $("logout").onclick = ({target}) =>
     run(target, async () => {
         channel?.stop();
-        await api.logout().finally(() => leave());
+        const failure = await api.logout().then(() => "", (error) => error.status === 401 ? "" : error.message);
+        leave(failure && `Вихід лише в цій вкладці, сервер не закрив сесію: ${failure}`);
     });
 
+show(sessionStorage.getItem(NOTICE) ?? "", true);
+sessionStorage.removeItem(NOTICE);
 if (session.token) enter().catch(showError);
 else $("login").hidden = false;

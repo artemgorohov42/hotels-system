@@ -278,7 +278,8 @@ def rollback_boundary() -> dict[str, Any]:
     try:
         migrate("008")
         subprocess.run(
-            ["docker", "run", "-d", "--rm", "--name", name, "--network", "hotels_default", "-p", "8003:8000",
+            ["docker", "run", "-d", "--rm", "--name", name, "--network", "hotels_default",
+             "-p", "127.0.0.1:8003:8000", "-p", "[::1]:8003:8000",
              "-e", f"DATABASE_URL={url}", "-e", "INSTANCE=boundary", V1, "python", "-m", "hotels", "web_api"],
             check=True, capture_output=True,
         )  # fmt: skip

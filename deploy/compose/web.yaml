@@ -25,7 +25,7 @@ services:
   nginx:
     image: nginx:1.31.7
     volumes: ["./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro"]
-    ports: ["8080:80"]
+    ports: ["127.0.0.1:8080:80", "[::1]:8080:80"]
     depends_on: [app-a, app-b, gateway-a, gateway-b]
     restart: unless-stopped
 
@@ -33,13 +33,13 @@ services:
     <<: *web
     command: ["python", "-m", "hotels", "web_api"]
     environment: { <<: *env, INSTANCE: app-a }
-    ports: ["8001:8000"]
+    ports: ["127.0.0.1:8001:8000", "[::1]:8001:8000"]
     healthcheck: *healthcheck
 
   app-b:
     <<: *app
     environment: { <<: *env, INSTANCE: app-b }
-    ports: ["8002:8000"]
+    ports: ["127.0.0.1:8002:8000", "[::1]:8002:8000"]
 
   publisher:
     <<: *web
@@ -56,13 +56,13 @@ services:
     <<: *web
     command: ["python", "-m", "hotels", "gateway"]
     environment: { <<: *env, INSTANCE: gateway-a, GROUP_ID: gateway-a }
-    ports: ["8091:8000"]
+    ports: ["127.0.0.1:8091:8000", "[::1]:8091:8000"]
     healthcheck: *healthcheck
 
   gateway-b:
     <<: *gateway
     environment: { <<: *env, INSTANCE: gateway-b, GROUP_ID: gateway-b }
-    ports: ["8092:8000"]
+    ports: ["127.0.0.1:8092:8000", "[::1]:8092:8000"]
 
   external-sim:
     build: ./tools/payment-simulator
@@ -75,7 +75,7 @@ services:
       SIM_ERROR_SHARE: ${SIM_ERROR_SHARE:-0.05}
       SIM_REJECT_REASONS: Недостатньо коштів|Банк відхилив платіж
       SIM_STATE_FILE: /data/state.jsonl
-    ports: ["8090:8000"]
+    ports: ["127.0.0.1:8090:8000", "[::1]:8090:8000"]
     volumes: ["simdata:/data"]
     restart: unless-stopped
 

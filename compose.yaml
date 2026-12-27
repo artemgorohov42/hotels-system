@@ -1,4 +1,6 @@
 # All services of both courses:  docker compose up -d --build --wait
+# Ports are published on the loopback addresses only: the passwords are for development, and Ray has no
+# login. Both are needed: on Windows `localhost` is ::1 first, and the fallback to IPv4 takes 2 s.
 name: hotels
 
 include:

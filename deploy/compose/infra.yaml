@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: app
       POSTGRES_PASSWORD: app
       POSTGRES_DB: app
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432", "[::1]:5432:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U app -h localhost"]
@@ -44,7 +44,7 @@ services:
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       KAFKA_LOG_DIRS: /var/lib/kafka/data
       KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
-    ports: ["9094:9094"]
+    ports: ["127.0.0.1:9094:9094", "[::1]:9094:9094"]
     volumes: ["kafkadata:/var/lib/kafka/data"]
     healthcheck:
       test: ["CMD-SHELL", "nc -z localhost 9092 || bash -c '</dev/tcp/localhost/9092'"]
@@ -70,7 +70,7 @@ services:
       - --listen-client-urls=http://0.0.0.0:2379
       - --advertise-client-urls=http://etcd:2379
       - --data-dir=/etcd-data
-    ports: ["2379:2379"]
+    ports: ["127.0.0.1:2379:2379", "[::1]:2379:2379"]
     # Generations are etcd revisions: losing the data would start them from 1 again.
     volumes: ["etcddata:/etcd-data"]
     restart: unless-stopped
