@@ -115,12 +115,24 @@ function bookingRow(item) {
             }),
         );
     }
+    actions.append(
+        el("button", {text: "Копіювати код", className: "quiet", onclick: ({target}) => run(target, () => copyId(item))}),
+    );
     const info = el("span", {},
         el("strong", {text: `${name}, ${item.check_in}, ночей: ${item.nights}`}), el("br"),
         el("small", {text: `${item.guest_name ?? "без імені"} · ${money(item.total_minor, item.currency)}${services(item)} · `}),
         el("small", {text: STATUS[item.status] ?? item.status, className: item.status}));
     info.title = item.id;
     return el("li", {}, info, actions);
+}
+
+async function copyId({id}) {
+    try {
+        await navigator.clipboard.writeText(id);
+        show(`Код бронювання скопійовано: ${id}`);
+    } catch { // the browser may forbid the clipboard
+        show(`Скопіюйте код вручну: ${id}`);
+    }
 }
 
 async function prepay(item) {
